@@ -2194,10 +2194,11 @@ public class SmbBrowserActivity extends AppCompatActivity {
                 path = cut < 0 ? "" : path.substring(0, cut);
                 loadDirectory();
             } else {
-                mode = Mode.SHARES;
-                title.setText(host);
-                setItems(shares);
-                setStatus("选择共享目录");
+                mode = Mode.HOSTS;
+                title.setText(getString(R.string.smb_browser_title));
+                setItems(hostLabels());
+                setStatus(hosts.isEmpty() ? getString(R.string.smb_no_servers)
+                        : getString(R.string.smb_server_count, hosts.size()));
             }
         } else if (mode == Mode.SHARES) {
             mode = Mode.HOSTS;
