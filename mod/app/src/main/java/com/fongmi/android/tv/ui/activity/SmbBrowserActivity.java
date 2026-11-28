@@ -1113,7 +1113,7 @@ public class SmbBrowserActivity extends AppCompatActivity {
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
 
         MaterialButton cancel = themedButton("取消");
         MaterialButton confirm = themedButton("执行删除");
@@ -1131,10 +1131,9 @@ public class SmbBrowserActivity extends AppCompatActivity {
         confirm.setFocusableInTouchMode(false);
 
         LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(-2, dp(44));
-        cancelParams.leftMargin = dp(8);
         actions.addView(cancel, cancelParams);
+        actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout.LayoutParams confirmParams = new LinearLayout.LayoutParams(-2, dp(44));
-        confirmParams.leftMargin = dp(8);
         actions.addView(confirm, confirmParams);
         content.addView(actions, new LinearLayout.LayoutParams(-1, -2));
 
@@ -1162,8 +1161,9 @@ public class SmbBrowserActivity extends AppCompatActivity {
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             int availableWidth = getResources().getDisplayMetrics().widthPixels - dp(48);
-            window.setLayout(Math.max(dp(280), Math.min(availableWidth, dp(520))),
-                    WindowManager.LayoutParams.WRAP_CONTENT);
+            int pathWidth = (int) Math.ceil(message.getPaint().measureText(remote)) + dp(64);
+            int dialogWidth = Math.max(dp(280), Math.min(availableWidth, pathWidth));
+            window.setLayout(dialogWidth, WindowManager.LayoutParams.WRAP_CONTENT);
             WindowManager.LayoutParams attributes = window.getAttributes();
             attributes.dimAmount = 0.55f;
             window.setAttributes(attributes);
