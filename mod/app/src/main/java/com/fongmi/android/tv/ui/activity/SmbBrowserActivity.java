@@ -216,7 +216,7 @@ public class SmbBrowserActivity extends AppCompatActivity {
             @Override
             public void onItemSelected(android.widget.AdapterView<?> parent, View view,
                                        int position, long id) {
-                updateFocusedItem(position);
+                updateFocusedItem(list.hasFocus() ? position : ListView.INVALID_POSITION);
             }
 
             @Override
@@ -1478,6 +1478,15 @@ public class SmbBrowserActivity extends AppCompatActivity {
         adapter.notifyDataSetChanged();
     }
 
+    private void focusFirstHost() {
+        if (hosts.isEmpty()) return;
+        list.post(() -> {
+            if (isFinishing() || displayItems.isEmpty()) return;
+            list.setSelection(0);
+            list.requestFocus();
+        });
+    }
+
     private void scanNetwork() {
         if (Build.VERSION.SDK_INT >= 37
                 && checkSelfPermission(LOCAL_NETWORK_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
@@ -1511,6 +1520,7 @@ public class SmbBrowserActivity extends AppCompatActivity {
                     setItems(hostLabels());
                     setStatus(hosts.isEmpty() ? getString(R.string.smb_no_servers)
                             : getString(R.string.smb_server_count, hosts.size()));
+                    focusFirstHost();
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
@@ -1518,6 +1528,7 @@ public class SmbBrowserActivity extends AppCompatActivity {
                     for (String saved : savedHosts.keySet()) if (!isHiddenHost(saved)) hosts.add(saved);
                     setItems(hostLabels());
                     setStatus(hosts.isEmpty() ? getString(R.string.smb_no_servers) : getString(R.string.smb_server_count, hosts.size()));
+                    focusFirstHost();
                 });
             }
         });
