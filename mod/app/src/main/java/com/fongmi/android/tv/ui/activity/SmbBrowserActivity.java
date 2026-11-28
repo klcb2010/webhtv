@@ -1536,6 +1536,16 @@ public class SmbBrowserActivity extends AppCompatActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (isTvDevice() && (event.getKeyCode() == KeyEvent.KEYCODE_BACK
+                || event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
+                || event.getKeyCode() == KeyEvent.KEYCODE_BACKSPACE)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                if (mode == Mode.HOSTS && !showingHiddenHosts
+                        && !showingHiddenFolders && !showingFavorites) finish();
+                else goBack();
+            }
+            return true;
+        }
         if (isTvDevice() && list != null && list.hasFocus()
                 && (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER
                 || event.getKeyCode() == KeyEvent.KEYCODE_ENTER
@@ -2192,11 +2202,17 @@ public class SmbBrowserActivity extends AppCompatActivity {
         } else if (mode == Mode.SHARES) {
             mode = Mode.HOSTS;
             title.setText(getString(R.string.smb_browser_title));
-            setItems(hosts);
+            setItems(hostLabels());
             setStatus(hosts.isEmpty() ? getString(R.string.smb_no_servers) : getString(R.string.smb_server_count, hosts.size()));
         } else {
             finish();
+            return;
         }
+        list.post(() -> {
+            if (isFinishing()) return;
+            if (!displayItems.isEmpty()) list.setSelection(0);
+            list.requestFocus();
+        });
     }
 
     @Override
