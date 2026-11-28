@@ -1073,17 +1073,33 @@ public class SmbBrowserActivity extends AppCompatActivity {
         int foreground = MaterialColors.getColor(this,
                 com.google.android.material.R.attr.colorOnPrimaryContainer, 0xFFFFFFFF);
 
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(24), dp(22), dp(24), dp(18));
-        panel.setBackground(smbDialogBackground());
+        FrameLayout panel = new FrameLayout(this);
+        android.graphics.drawable.GradientDrawable clipBackground =
+                new android.graphics.drawable.GradientDrawable();
+        clipBackground.setColor(Color.TRANSPARENT);
+        clipBackground.setCornerRadius(dp(10));
+        panel.setBackground(clipBackground);
+        panel.setClipToOutline(true);
+
+        CustomWallView wallpaper = new CustomWallView(this, null).setMotionEnabled(false);
+        wallpaper.setFocusable(false);
+        wallpaper.setClickable(false);
+        FrameLayout.LayoutParams wallpaperParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0);
+        panel.addView(wallpaper, wallpaperParams);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(24), dp(22), dp(24), dp(18));
+        panel.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView heading = new TextView(this);
         heading.setText("确认删除");
         heading.setTextColor(foreground);
         heading.setTextSize(20);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        panel.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        content.addView(heading, new LinearLayout.LayoutParams(-1, -2));
 
         TextView message = new TextView(this);
         message.setText((directory
@@ -1093,7 +1109,7 @@ public class SmbBrowserActivity extends AppCompatActivity {
         message.setTextColor(foreground);
         message.setTextSize(16);
         message.setPadding(0, dp(14), 0, dp(20));
-        panel.addView(message, new LinearLayout.LayoutParams(-1, -2));
+        content.addView(message, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -1120,7 +1136,7 @@ public class SmbBrowserActivity extends AppCompatActivity {
         LinearLayout.LayoutParams confirmParams = new LinearLayout.LayoutParams(-2, dp(44));
         confirmParams.leftMargin = dp(8);
         actions.addView(confirm, confirmParams);
-        panel.addView(actions, new LinearLayout.LayoutParams(-1, -2));
+        content.addView(actions, new LinearLayout.LayoutParams(-1, -2));
 
         dialog.setContentView(panel);
         dialog.setCancelable(true);
@@ -1136,6 +1152,11 @@ public class SmbBrowserActivity extends AppCompatActivity {
             }
         });
         dialog.show();
+        panel.post(() -> {
+            ViewGroup.LayoutParams params = wallpaper.getLayoutParams();
+            params.height = panel.getHeight();
+            wallpaper.setLayoutParams(params);
+        });
 
         Window window = dialog.getWindow();
         if (window != null) {
