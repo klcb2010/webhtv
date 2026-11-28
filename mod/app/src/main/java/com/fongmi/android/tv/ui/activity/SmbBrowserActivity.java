@@ -1538,7 +1538,7 @@ public class SmbBrowserActivity extends AppCompatActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (isTvDevice() && (event.getKeyCode() == KeyEvent.KEYCODE_BACK
                 || event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
-                || event.getKeyCode() == KeyEvent.KEYCODE_BACKSPACE)) {
+                || event.getKeyCode() == KeyEvent.KEYCODE_DEL)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                 if (mode == Mode.HOSTS && !showingHiddenHosts
                         && !showingHiddenFolders && !showingFavorites) finish();
