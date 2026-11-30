@@ -139,7 +139,8 @@ public class PlayerButtonSetting {
     public static void applyVisibility(Map<String, View> views) {
         Set<String> hidden = getHidden();
         for (Map.Entry<String, View> entry : views.entrySet()) {
-            if (hidden.contains(entry.getKey())) entry.getValue().setVisibility(View.GONE);
+            View view = entry.getValue();
+            if (view != null && hidden.contains(entry.getKey())) view.setVisibility(View.GONE);
         }
     }
 
