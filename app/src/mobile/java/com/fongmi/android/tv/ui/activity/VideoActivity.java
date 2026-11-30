@@ -990,8 +990,12 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         return EpisodeGridLayoutPolicy.getMaxSpan(isLand(), ResUtil.isPad());
     }
 
+    private void setVisibilityIfPresent(View view, int visibility) {
+        if (view != null) view.setVisibility(visibility);
+    }
+
     private void setVideoView() {
-        mBinding.control.action.danmaku.setVisibility(View.VISIBLE);
+        if (mBinding.control != null && mBinding.control.action != null) setVisibilityIfPresent(mBinding.control.action.danmaku, View.VISIBLE);
         mBinding.control.action.reset.setText(ResUtil.getStringArray(R.array.select_reset)[Setting.getReset()]);
         setupActionButtons();
         mBinding.video.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -4129,25 +4133,25 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     private void showProgress() {
-        mBinding.progress.getRoot().setVisibility(View.VISIBLE);
+        if (mBinding.progress != null) setVisibilityIfPresent(mBinding.progress.getRoot(), View.VISIBLE);
         App.post(mR2, 0);
         hideError();
     }
 
     private void hideProgress() {
-        mBinding.progress.getRoot().setVisibility(View.GONE);
+        if (mBinding.progress != null) setVisibilityIfPresent(mBinding.progress.getRoot(), View.GONE);
         App.removeCallbacks(mR2);
         Traffic.reset();
     }
 
     private void showError(String text) {
-        mBinding.widget.error.setVisibility(View.VISIBLE);
+        if (mBinding.widget != null) setVisibilityIfPresent(mBinding.widget.error, View.VISIBLE);
         mBinding.widget.error.setText(text);
         hideProgress();
     }
 
     private void hideError() {
-        mBinding.widget.error.setVisibility(View.GONE);
+        if (mBinding.widget != null) setVisibilityIfPresent(mBinding.widget.error, View.GONE);
         mBinding.widget.error.setText("");
     }
 
@@ -4649,7 +4653,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         mAudioStageVisible = visible;
         syncPiPForPlaybackMode();
         if (!visible) mAudioLightEffectAnimated = false;
-        mBinding.audioStage.setVisibility(visible ? View.VISIBLE : View.GONE);
+        setVisibilityIfPresent(mBinding.audioStage, visible ? View.VISIBLE : View.GONE);
         if (visible) mBinding.audioStage.bringToFront();
         if (visible) applyAudioBackground();
         mBinding.lyrics.setSuppressed(!immersiveEnabled || visible);
@@ -4664,19 +4668,19 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     private void syncKaraokeStageVisibility() {
         if (mBinding == null) return;
         if (!PlayerSetting.isImmersiveAudioMode()) {
-            if (mBinding.karaoke != null) mBinding.karaoke.setVisibility(View.GONE);
+            setVisibilityIfPresent(mBinding.karaoke, View.GONE);
             mBinding.audioKaraoke.setSpectrumMode(false);
-            mBinding.audioKaraoke.setVisibility(View.GONE);
+            setVisibilityIfPresent(mBinding.audioKaraoke, View.GONE);
             return;
         }
         if (mAudioStageVisible) {
             if (mBinding.karaoke != null) mBinding.karaoke.setVisibility(View.GONE);
             boolean karaokeMode = PlayerSetting.isKaraokeMode();
             mBinding.audioKaraoke.setSpectrumMode(!karaokeMode);
-            if (karaokeMode && mBinding.audioKaraoke.getVisibility() == View.GONE) mBinding.audioKaraoke.setVisibility(View.INVISIBLE);
+            if (karaokeMode && mBinding.audioKaraoke != null && mBinding.audioKaraoke.getVisibility() == View.GONE) setVisibilityIfPresent(mBinding.audioKaraoke, View.INVISIBLE);
         } else {
             mBinding.audioKaraoke.setSpectrumMode(false);
-            mBinding.audioKaraoke.setVisibility(View.GONE);
+            setVisibilityIfPresent(mBinding.audioKaraoke, View.GONE);
         }
     }
 
@@ -4693,25 +4697,25 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     private void applyAudioPageMode(boolean visible) {
-        if (mBinding.videoShadow != null) mBinding.videoShadow.setVisibility(visible ? View.GONE : View.VISIBLE);
-        mBinding.name.setVisibility(visible ? View.GONE : View.VISIBLE);
-        mBinding.remark.setVisibility(visible ? View.GONE : View.VISIBLE);
-        mBinding.site.setVisibility(visible ? View.GONE : mBinding.site.getText().length() == 0 ? View.GONE : View.VISIBLE);
-        mBinding.other.setVisibility(visible ? View.GONE : mBinding.other.getText().length() == 0 ? View.GONE : View.VISIBLE);
-        mBinding.director.setVisibility(visible ? View.GONE : mBinding.director.getText().length() == 0 ? View.GONE : View.VISIBLE);
-        mBinding.actor.setVisibility(visible ? View.GONE : mBinding.actor.getText().length() == 0 ? View.GONE : View.VISIBLE);
-        mBinding.contentLayout.setVisibility(visible ? View.GONE : mBinding.content.getText().length() == 0 ? View.GONE : View.VISIBLE);
-        mBinding.actionRow.setVisibility(visible ? View.GONE : View.VISIBLE);
-        mBinding.flag.setVisibility(visible || mFlagAdapter == null || mFlagAdapter.isEmpty() ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.videoShadow, visible ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.name, visible ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.remark, visible ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.site, visible ? View.GONE : mBinding.site == null || mBinding.site.getText().length() == 0 ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.other, visible ? View.GONE : mBinding.other == null || mBinding.other.getText().length() == 0 ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.director, visible ? View.GONE : mBinding.director == null || mBinding.director.getText().length() == 0 ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.actor, visible ? View.GONE : mBinding.actor == null || mBinding.actor.getText().length() == 0 ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.contentLayout, visible ? View.GONE : mBinding.content == null || mBinding.content.getText().length() == 0 ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.actionRow, visible ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.flag, visible || mFlagAdapter == null || mFlagAdapter.isEmpty() ? View.GONE : View.VISIBLE);
         boolean qualityVisible = mQualityAdapter != null && mQualityAdapter.getItemCount() > 1;
         boolean episodeGroupVisible = mEpisodeGroupAdapter != null && mEpisodeGroupAdapter.getItemCount() > 1;
         boolean episodeVisible = mEpisodeAdapter != null && mEpisodeAdapter.getItemCount() > 0;
         boolean quickVisible = mQuickAdapter != null && mQuickAdapter.getItemCount() > 0;
-        mBinding.qualityText.setVisibility(visible || !qualityVisible ? View.GONE : View.VISIBLE);
-        mBinding.quality.setVisibility(visible || !qualityVisible ? View.GONE : View.VISIBLE);
-        mBinding.episodeGroup.setVisibility(visible || !episodeGroupVisible ? View.GONE : View.VISIBLE);
-        mBinding.episode.setVisibility(visible || !episodeVisible ? View.GONE : View.VISIBLE);
-        mBinding.quick.setVisibility(visible || !quickVisible ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.qualityText, visible || !qualityVisible ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.quality, visible || !qualityVisible ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.episodeGroup, visible || !episodeGroupVisible ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.episode, visible || !episodeVisible ? View.GONE : View.VISIBLE);
+        setVisibilityIfPresent(mBinding.quick, visible || !quickVisible ? View.GONE : View.VISIBLE);
     }
 
     private void updateAudioStageText() {
