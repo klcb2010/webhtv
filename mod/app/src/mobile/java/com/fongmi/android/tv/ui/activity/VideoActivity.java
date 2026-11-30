@@ -617,10 +617,12 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         super.initView(savedInstanceState);
         mRestoringConfigurationPlayback = savedInstanceState != null;
         boolean smbPlayback = Setting.isSmbEntryEnabled() && getIntent().getBooleanExtra("smb_source", false);
-        mBinding.smbReturn.setVisibility(View.GONE);
-        mBinding.smbReturn.setOnClickListener(view -> {
-            if (smbPlayback && Setting.isSmbEntryEnabled()) finish();
-        });
+        if (mBinding.smbReturn != null) {
+            mBinding.smbReturn.setVisibility(View.GONE);
+            mBinding.smbReturn.setOnClickListener(view -> {
+                if (smbPlayback && Setting.isSmbEntryEnabled()) finish();
+            });
+        }
         ViewCompat.setOnApplyWindowInsetsListener(mBinding.getRoot(), (v, insets) -> setStatusBar(insets));
         mKeyDown = CustomKeyDown.create(this, mBinding.exo);
         mFrameParams = mBinding.video.getLayoutParams();
