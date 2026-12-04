@@ -40,423 +40,97 @@ jobs:
           token: ${{ secrets.PAT_TOKEN }}
           persist-credentials: true
 
-      - name: Check and sync upstream
-        id: upstream_sync
-        env:
-          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-        run: |
-          set -e
-
-          echo "synced=false" >> "$GITHUB_OUTPUT"
-          echo "reason=init" >> "$GITHUB_OUTPUT"
-
-          echo "=========================================="
-          echo "检查上游更新"
-          echo "=========================================="
-          echo "当前仓库 : ${GITHUB_REPOSITORY}"
-          echo "当前分支 : ${GITHUB_REF_NAME}"
-          echo "上游仓库 : ${UPSTREAM_REPO}"
-          echo "上游分支 : ${UPSTREAM_BRANCH}"
-          echo "=========================================="
-
-          CURRENT_BRANCH="${GITHUB_REF_NAME}"
-          if [ -z "$CURRENT_BRANCH" ]; then
-            echo "❌ 无法确定当前分支"
-            exit 1
-          fi
-
-          echo ""
-          echo "当前 Git remote："
-          git remote -v
-
-          git remote remove upstream 2>/dev/null || true
-          git remote add upstream "$UPSTREAM_REPO"
-
-          echo ""
-          echo "=========================================="
-          echo "获取上游源码"
-          echo "=========================================="
-
-          git fetch --no-tags --prune upstream "$UPSTREAM_BRANCH"
-
-          CURRENT_SHA="$(git rev-parse HEAD)"
-          UPSTREAM_SHA="$(git rev-parse "upstream/$UPSTREAM_BRANCH")"
-
-          echo ""
-          echo "当前 HEAD : $CURRENT_SHA"
-          echo "上游 HEAD : $UPSTREAM_SHA"
-
-          if git merge-base --is-ancestor "upstream/$UPSTREAM_BRANCH" HEAD; then
-            echo ""
-            echo "=========================================="
-            echo "✅ 上游没有新的提交"
-            echo "=========================================="
-            echo "synced=false" >> "$GITHUB_OUTPUT"
-            echo "reason=upstream-already-merged" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo ""
-          echo "=========================================="
-          echo "⚠️ 检测到上游更新"
-          echo "=========================================="
-          echo ""
-          echo "上游新增提交："
-          git log --oneline --decorate HEAD.."upstream/$UPSTREAM_BRANCH" | head -30 || true
-
-          echo ""
-          echo "=========================================="
-          echo "检查上游是否已发布就绪（按 Release 提交，而非发布时间）"
-          echo "=========================================="
-
-          # 取最新非 draft Release（含 prerelease）
-          RELEASE_JSON="$(
-            gh api "repos/fish2018/webhtv/releases?per_page=10" \
-              --jq '[.[] | select(.draft == false)] | .[0] // empty' \
-              2>/dev/null || true
-          )"
-
-          if [ -z "$RELEASE_JSON" ] || [ "$RELEASE_JSON" = "null" ]; then
-            echo "⏳ 上游尚无可用 GitHub Release → 跳过同步"
-            echo "synced=false" >> "$GITHUB_OUTPUT"
-            echo "reason=no-upstream-release" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          RELEASE_TAG="$(printf '%s' "$RELEASE_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("tag_name") or "")')"
-          RELEASE_PUBLISHED_AT="$(printf '%s' "$RELEASE_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("published_at") or d.get("created_at") or "")')"
-          RELEASE_PRERELEASE="$(printf '%s' "$RELEASE_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("true" if d.get("prerelease") else "false")')"
-
-          echo "最新 Release     : $RELEASE_TAG"
-          echo "Release 发布时间 : $RELEASE_PUBLISHED_AT"
-          echo "是否预发布       : $RELEASE_PRERELEASE"
-          echo "上游 main HEAD   : $UPSTREAM_SHA"
-
-          if [ -z "$RELEASE_TAG" ]; then
-            echo "⏳ 无法解析 Release tag → 跳过同步"
-            echo "synced=false" >> "$GITHUB_OUTPUT"
-            echo "reason=bad-release-tag" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # 拉取该 tag 对应 commit（关键：用提交包含关系，不用 published_at）
-          git fetch --no-tags upstream "refs/tags/${RELEASE_TAG}:refs/tags/upstream-rel-${RELEASE_TAG}" 2>/dev/null || \
-            git fetch upstream "refs/tags/${RELEASE_TAG}:refs/tags/upstream-rel-${RELEASE_TAG}" 2>/dev/null || true
-
-          REL_SHA=""
-          if git rev-parse "upstream-rel-${RELEASE_TAG}^{commit}" >/dev/null 2>&1; then
-            REL_SHA="$(git rev-parse "upstream-rel-${RELEASE_TAG}^{commit}")"
-          elif git rev-parse "upstream-rel-${RELEASE_TAG}" >/dev/null 2>&1; then
-            REL_SHA="$(git rev-parse "upstream-rel-${RELEASE_TAG}")"
-          else
-            # API 回退：target_commitish 有时是分支名，尽量解析 tag object
-            REL_SHA="$(
-              gh api "repos/fish2018/webhtv/git/ref/tags/${RELEASE_TAG}" \
-                --jq '.object.sha' 2>/dev/null || true
-            )"
-            OBJ_TYPE="$(
-              gh api "repos/fish2018/webhtv/git/ref/tags/${RELEASE_TAG}" \
-                --jq '.object.type' 2>/dev/null || true
-            )"
-            if [ "$OBJ_TYPE" = "tag" ] && [ -n "$REL_SHA" ]; then
-              REL_SHA="$(
-                gh api "repos/fish2018/webhtv/git/tags/${REL_SHA}" \
-                  --jq '.object.sha' 2>/dev/null || echo "$REL_SHA"
-              )"
-            fi
-          fi
-
-          echo "Release 指向 SHA : ${REL_SHA:-unknown}"
-
-          if [ -z "$REL_SHA" ]; then
-            echo "⏳ 无法解析 Release 对应提交 → 跳过同步"
-            echo "synced=false" >> "$GITHUB_OUTPUT"
-            echo "reason=cannot-resolve-release-sha" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # 就绪条件：上游 main HEAD 已被该 Release 包含（HEAD == Release 或 HEAD 是 Release 的祖先）
-          # 未就绪：main 比 Release 更新（Release 是 main 的祖先但不相等）
-          if [ "$UPSTREAM_SHA" = "$REL_SHA" ]; then
-            echo "✅ 上游 main HEAD 与最新 Release 提交一致 → 就绪"
-          elif git merge-base --is-ancestor "$UPSTREAM_SHA" "$REL_SHA" 2>/dev/null; then
-            echo "✅ 上游 main HEAD 已包含在最新 Release 中 → 就绪"
-          elif git merge-base --is-ancestor "$REL_SHA" "$UPSTREAM_SHA" 2>/dev/null; then
-            echo ""
-            echo "=========================================="
-            echo "⏳ 上游 main 比最新 Release 更新（仅源码、尚未对该提交发版）"
-            echo "跳过同步，等待 fish2018 发布对应 Release"
-            echo "=========================================="
-            echo "main    : $UPSTREAM_SHA"
-            echo "release : $REL_SHA ($RELEASE_TAG)"
-            git log --oneline "$REL_SHA".."$UPSTREAM_SHA" | head -20 || true
-            echo "synced=false" >> "$GITHUB_OUTPUT"
-            echo "reason=main-ahead-of-release" >> "$GITHUB_OUTPUT"
-            exit 0
-          else
-            echo "⏳ 上游 main 与最新 Release 分叉 → 跳过同步"
-            echo "synced=false" >> "$GITHUB_OUTPUT"
-            echo "reason=diverged" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo ""
-          echo "=========================================="
-          echo "✅ 上游已就绪，开始同步"
-          echo "=========================================="
-
-          rm -rf /tmp/webhtv-protected
-          mkdir -p /tmp/webhtv-protected
-
-          echo ""
-          echo "=========================================="
-          echo "保护本地文件"
-          echo "=========================================="
-
-          if [ -f README.md ]; then
-            cp -a README.md /tmp/webhtv-protected/README.md
-            echo "🔒 README.md"
-          fi
-
-          if [ -d mod ]; then
-            cp -a mod /tmp/webhtv-protected/mod
-            echo "🔒 mod/"
-          fi
-
-          if [ -f clear.py ]; then
-            cp -a clear.py /tmp/webhtv-protected/clear.py
-            echo "🔒 clear.py"
-          fi
-
-          if [ -f .github/workflows/android-release.yml ]; then
-            mkdir -p /tmp/webhtv-protected/workflows
-            cp -a .github/workflows/android-release.yml \
-              /tmp/webhtv-protected/workflows/android-release.yml
-            echo "🔒 .github/workflows/android-release.yml"
-          fi
-
-          rm -rf /tmp/webhtv-upstream
-          mkdir -p /tmp/webhtv-upstream
-          git archive "upstream/$UPSTREAM_BRANCH" | tar -x -C /tmp/webhtv-upstream
-
-          echo ""
-          echo "=========================================="
-          echo "同步上游源码"
-          echo "=========================================="
-
-          rsync -a --delete \
-            --exclude='.git/' \
-            --exclude='README.md' \
-            --exclude='mod/' \
-            --exclude='clear.py' \
-            --exclude='.github/workflows/android-release.yml' \
-            /tmp/webhtv-upstream/ \
-            ./
-
-          if [ -f /tmp/webhtv-protected/README.md ]; then
-            cp -a /tmp/webhtv-protected/README.md README.md
-            echo "🔒 已恢复 README.md"
-          fi
-
-          if [ -d /tmp/webhtv-protected/mod ]; then
-            rm -rf mod
-            cp -a /tmp/webhtv-protected/mod mod
-            echo "🔒 已恢复 mod/"
-          fi
-
-          if [ -f /tmp/webhtv-protected/clear.py ]; then
-            cp -a /tmp/webhtv-protected/clear.py clear.py
-            echo "🔒 已恢复 clear.py"
-          fi
-
-          if [ -f /tmp/webhtv-protected/workflows/android-release.yml ]; then
-            mkdir -p .github/workflows
-            cp -a /tmp/webhtv-protected/workflows/android-release.yml \
-              .github/workflows/android-release.yml
-            echo "🔒 已恢复 .github/workflows/android-release.yml"
-          fi
-
-          git add -A
-
-          echo ""
-          echo "=========================================="
-          echo "检查实际文件变化"
-          echo "=========================================="
-
-          if git diff --cached --quiet; then
-            echo "✅ 保护文件后没有实际变化，跳过提交"
-            echo "synced=false" >> "$GITHUB_OUTPUT"
-            echo "reason=no-file-change-after-protect" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo ""
-          echo "实际变化："
-          git diff --cached --stat
-          git diff --cached --name-status
-
-          echo ""
-          echo "=========================================="
-          echo "检查保护文件"
-          echo "=========================================="
-
-          PROTECTED_CHANGED=0
-          if git diff --cached --quiet -- README.md; then
-            echo "✅ README.md 未被修改"
-          else
-            echo "❌ README.md 被修改"
-            PROTECTED_CHANGED=1
-          fi
-          if git diff --cached --quiet -- mod/; then
-            echo "✅ mod/ 未被修改"
-          else
-            echo "❌ mod/ 被修改"
-            PROTECTED_CHANGED=1
-          fi
-          if git diff --cached --quiet -- clear.py; then
-            echo "✅ clear.py 未被修改"
-          else
-            echo "❌ clear.py 被修改"
-            PROTECTED_CHANGED=1
-          fi
-          if git diff --cached --quiet -- .github/workflows/android-release.yml; then
-            echo "✅ android-release.yml 未被修改"
-          else
-            echo "❌ android-release.yml 被修改"
-            PROTECTED_CHANGED=1
-          fi
-
-          if [ "$PROTECTED_CHANGED" -ne 0 ]; then
-            echo "❌ 保护文件检测失败，停止提交"
-            git reset
-            exit 1
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git commit -m "chore: sync upstream fish2018/webhtv (${RELEASE_TAG})"
-
-          echo ""
-          echo "=========================================="
-          echo "推送到当前仓库"
-          echo "=========================================="
-
-          git push origin "HEAD:$CURRENT_BRANCH"
-
-          echo "synced=true" >> "$GITHUB_OUTPUT"
-          echo "reason=synced-${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
-          echo "upstream_release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
-
-          echo ""
-          echo "=========================================="
-          echo "✅ 上游同步完成并已提交"
-          echo "=========================================="
-
       - name: Decide whether to build
         id: should_build
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
         run: |
           set -e
-          export TZ=Asia/Shanghai
-          TODAY="$(date +%Y-%m-%d)"
           HEAD_SHA="$(git rev-parse HEAD)"
           HEAD_SHORT="$(git rev-parse --short=7 HEAD)"
-          EVENT="${{ github.event_name }}"
-          SYNCED="${{ steps.upstream_sync.outputs.synced }}"
-          SYNC_REASON="${{ steps.upstream_sync.outputs.reason }}"
-          FORCE="${{ inputs.force_build }}"
-          AUTO="${{ inputs.auto }}"
 
           echo "=========================================="
-          echo "本仓库发布检测"
-          echo "=========================================="
-          echo "仓库 : ${GITHUB_REPOSITORY}"
+          echo "MPV 分支本仓库提交检测"
+          echo "仓库 : $GITHUB_REPOSITORY"
+          echo "分支 : $GITHUB_REF_NAME"
           echo "HEAD : $HEAD_SHA ($HEAD_SHORT)"
-          echo "日期 : $TODAY (Asia/Shanghai)"
-          echo "触发 : $EVENT"
-          echo "自动触发 : auto=$AUTO（true=main 定时任务触发，空=手动）"
-          echo "上游同步 : synced=$SYNCED reason=$SYNC_REASON"
           echo "=========================================="
 
-          # 定时任务：仅当「本轮成功同步了已发版的上游」才打包
-          # 避免：上游只推源码未发 Release 时误打包，或无同步却重复发版
-          if [ "$EVENT" = "schedule" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ "$AUTO" = "true" ]; }; then
-            if [ "$SYNCED" = "true" ]; then
-              echo "定时任务且本轮已同步就绪上游 → 继续打包检测"
-            else
-              echo "定时任务且本轮未同步上游 → 不跳过，继续检查本地是否有未发布提交（本地改动同样要打包）"
-            fi
-          fi
-
-          # 手动 force_build
-          if [ "$EVENT" = "workflow_dispatch" ] && [ "$FORCE" = "true" ]; then
-            echo "手动强制打包"
-            echo "build=true" >> "$GITHUB_OUTPUT"
-            echo "reason=force-build" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
+          # 只比较 MPV 专属 Release，绝不使用 main 分支 Release。
           LATEST_JSON="$(
-            gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=10" \
-              --jq '[.[] | select(.draft == false)] | .[0] // empty' \
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '[.[] | select(.draft == false and (.tag_name | endswith("-mpv")))] | sort_by(.published_at // .created_at) | last // empty' \
               2>/dev/null || true
           )"
 
           if [ -z "$LATEST_JSON" ] || [ "$LATEST_JSON" = "null" ]; then
-            echo "尚无 Release → 需要打包"
+            echo "尚无 MPV Release，作为首次发布检查：允许构建"
             echo "build=true" >> "$GITHUB_OUTPUT"
-            echo "reason=no-release-yet" >> "$GITHUB_OUTPUT"
+            echo "reason=no-mpv-release-yet" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           TAG="$(printf '%s' "$LATEST_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tag_name") or "")')"
-          PUBLISHED_AT="$(printf '%s' "$LATEST_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("published_at") or d.get("created_at") or "")')"
-          echo "最新 Release : $TAG"
-          echo "发布时间     : $PUBLISHED_AT"
+          echo "最新 MPV Release : $TAG"
 
+          # 优先从仓库 tag 解析提交；必要时通过 GitHub API 解析 annotated tag。
+          git fetch --no-tags origin "refs/tags/$TAG:refs/tags/mpv-release-check" 2>/dev/null || true
           REL_SHA=""
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
-            REL_SHA="$(git rev-parse "$TAG^{commit}" 2>/dev/null || git rev-parse "$TAG")"
-          fi
-          if [ -z "$REL_SHA" ]; then
-            REL_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/$TAG" --jq '.object.sha' 2>/dev/null || true)"
-            OBJ_TYPE="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/$TAG" --jq '.object.type' 2>/dev/null || true)"
-            if [ "$OBJ_TYPE" = "tag" ] && [ -n "$REL_SHA" ]; then
-              REL_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/$REL_SHA" --jq '.object.sha' 2>/dev/null || echo "$REL_SHA")"
+          if git rev-parse "mpv-release-check^{commit}" >/dev/null 2>&1; then
+            REL_SHA="$(git rev-parse "mpv-release-check^{commit}")"
+          else
+            OBJ_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha' 2>/dev/null || true)"
+            OBJ_TYPE="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type' 2>/dev/null || true)"
+            if [ "$OBJ_TYPE" = "tag" ] && [ -n "$OBJ_SHA" ]; then
+              REL_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$OBJ_SHA" --jq '.object.sha' 2>/dev/null || true)"
+            elif [ "$OBJ_TYPE" = "commit" ]; then
+              REL_SHA="$OBJ_SHA"
             fi
           fi
-          echo "Release SHA  : ${REL_SHA:-unknown}"
 
-          if [ -n "$REL_SHA" ] && [ "$REL_SHA" = "$HEAD_SHA" ]; then
-            echo "HEAD 与最新 Release 相同 → 跳过打包"
+          if [ -z "$REL_SHA" ]; then
+            echo "::warning::无法解析最新 MPV Release 对应的提交，为避免误打包，本次跳过"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "reason=cannot-resolve-mpv-release-sha" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "MPV Release SHA : $REL_SHA"
+
+          if [ "$HEAD_SHA" = "$REL_SHA" ]; then
+            echo "MPV HEAD 与最新 MPV Release 相同，无新提交"
             echo "build=false" >> "$GITHUB_OUTPUT"
             echo "reason=head-already-released" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          if [ -n "$REL_SHA" ] && git merge-base --is-ancestor "$HEAD_SHA" "$REL_SHA" 2>/dev/null; then
-            echo "HEAD 是最新 Release 的祖先（无更新）→ 跳过"
+          # 只有 MPV 当前 HEAD 是最新 MPV Release 的后代，才认定有未发布提交。
+          if ! git merge-base --is-ancestor "$REL_SHA" "$HEAD_SHA"; then
+            echo "::warning::MPV 分支与最新 MPV Release 不在同一提交历史，安全跳过"
             echo "build=false" >> "$GITHUB_OUTPUT"
-            echo "reason=no-commits-after-release" >> "$GITHUB_OUTPUT"
+            echo "reason=mpv-history-diverged" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          echo "存在未发布提交 → 需要打包"
-          if [ -n "$REL_SHA" ]; then
-            echo "Release 之后的提交："
-            git log --oneline "$REL_SHA"..HEAD | head -20 || true
+          UNRELEASED_COUNT="$(git rev-list --count "$REL_SHA..$HEAD_SHA")"
+          if [ "$UNRELEASED_COUNT" -eq 0 ]; then
+            echo "没有尚未发布的 MPV 提交，跳过打包"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "reason=no-unreleased-mpv-commits" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+
+          echo "检测到 $UNRELEASED_COUNT 个 MPV 未发布提交："
+          git log --oneline "$REL_SHA..$HEAD_SHA" | head -20
           echo "build=true" >> "$GITHUB_OUTPUT"
-          echo "reason=unreleased-commits" >> "$GITHUB_OUTPUT"
+          echo "reason=unreleased-mpv-commits" >> "$GITHUB_OUTPUT"
 
       - name: Skip remaining steps when no build needed
         if: steps.should_build.outputs.build != 'true'
         run: |
           echo "=========================================="
           echo "跳过打包：${{ steps.should_build.outputs.reason }}"
-          echo "上游同步：${{ steps.upstream_sync.outputs.reason }}"
+          echo "判断依据：仅 MPV 分支自身未发布提交"
           echo "=========================================="
 
       # ============================================================
