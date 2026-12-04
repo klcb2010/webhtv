@@ -1,0 +1,265 @@
+name: Chuangwei Release
+
+on:
+  push:
+    branches:
+      - chuangweitest
+    paths:
+      - ".github/workflows/chuangwei-release.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "留空自动生成：v{版本号}-yyyyMMddHHmm-chuangweitest"
+        required: false
+        default: ""
+      release_notes:
+        description: "发布说明（留空自动使用默认说明）"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.PAT_TOKEN || github.token }}
+          persist-credentials: true
+
+      # ============================================================
+      # Apply mod patches
+      # ============================================================
+      - name: Apply mod patches
+        run: |
+          if [ -f mod/apply.sh ]; then
+            bash mod/apply.sh
+          else
+            echo "No mod/apply.sh, skip"
+          fi
+
+      # ============================================================
+      # Prepare signing (fixed keystore from secrets)
+      # ============================================================
+      - name: Prepare signing
+        env:
+          B64_DATA: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          if [ -z "$B64_DATA" ]; then
+            echo "::error title=Signing not configured::RELEASE_KEYSTORE_BASE64 is empty"
+            exit 1
+          fi
+
+          mkdir -p app/signing
+
+          printf '%s' "$B64_DATA" | tr -d '\n ' | base64 -d > app/signing/release.jks
+
+          ABS_JKS_PATH=$(pwd)/app/signing/release.jks
+
+          if [ ! -s app/signing/release.jks ]; then
+            echo "::error title=Keystore decode failed::release.jks is empty"
+            exit 1
+          fi
+
+          if ! keytool -list -keystore "$ABS_JKS_PATH" -storepass "$PASS" -alias "$ALIAS" > /dev/null 2>&1; then
+            echo "::error title=Keystore verify failed::alias or password mismatch"
+            keytool -list -keystore "$ABS_JKS_PATH" -storepass "$PASS" || true
+            exit 1
+          fi
+
+          cat > local.properties <<EOF
+          storeFile=$ABS_JKS_PATH
+          keyAlias=$ALIAS
+          storePassword=$PASS
+          keyPassword=$PASS
+          EOF
+
+          echo "Release signing configured"
+
+      # ============================================================
+      # Toolchain
+      # ============================================================
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android packages
+        run: |
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-37.0" \
+            "build-tools;37.0.0" \
+            "ndk;29.0.14206865" \
+            "cmake;3.22.1"
+
+      # ============================================================
+      # Resolve release tag
+      # ============================================================
+      - name: Resolve release tag
+        id: meta
+        run: |
+          VERSION_NAME="$(
+            sed -n \
+              's/^[[:space:]]*versionName[[:space:]]*"\([^"]*\)".*/\1/p' \
+              app/build.gradle \
+              | head -1
+          )"
+
+          VERSION_CODE="$(
+            sed -n \
+              's/^[[:space:]]*versionCode[[:space:]]*\([0-9][0-9]*\).*/\1/p' \
+              app/build.gradle \
+              | head -1
+          )"
+
+          TS="$(date +%Y%m%d%H%M)"
+          SUFFIX="-chuangweitest"
+
+          TAG_DEFAULT="v${VERSION_NAME}-${TS}${SUFFIX}"
+          TAG_PATTERN="^v${VERSION_NAME}-[0-9]{12}-chuangweitest$"
+          TAG_EXPECT="v${VERSION_NAME}-yyyyMMddHHmm-chuangweitest"
+
+          TAG="${{ inputs.release_tag }}"
+
+          if [ -z "$TAG" ]; then
+            TAG="$TAG_DEFAULT"
+          fi
+
+          if ! printf '%s' "$TAG" | grep -Eq "$TAG_PATTERN"; then
+            echo "::error title=Invalid release tag::Expected $TAG_EXPECT, got: $TAG"
+            exit 1
+          fi
+
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "::error title=Release tag exists::$TAG already exists"
+            exit 1
+          fi
+
+          {
+            echo "tag=$TAG"
+            echo "title=${TAG#v}"
+            echo "version_name=$VERSION_NAME"
+            echo "version_code=$VERSION_CODE"
+            echo "short_sha=$(git rev-parse --short=7 HEAD)"
+            echo "apk_suffix=$SUFFIX"
+          } >> "$GITHUB_OUTPUT"
+
+      # ============================================================
+      # Build release APKs (leanback only: TV device)
+      # ============================================================
+      - name: Build release APKs
+        env:
+          WEBHTV_RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          WEBHTV_APK_SUFFIX: ${{ steps.meta.outputs.apk_suffix }}
+        run: |
+          chmod +x ./gradlew
+
+          rm -rf Release/apk
+
+          ./gradlew \
+            :app:assembleLeanbackArmeabi_v7aRelease \
+            :app:assembleLeanbackArm64_v8aRelease \
+            --no-daemon
+
+      # ============================================================
+      # Collect artifacts
+      # ============================================================
+      - name: Collect artifacts
+        run: |
+          rm -rf dist
+          mkdir -p dist
+
+          cp Release/apk/*.apk dist/
+
+          echo "=========================================="
+          echo "APK:"
+          echo "=========================================="
+
+          ls -lh dist/
+
+      # ============================================================
+      # Generate update manifests
+      # ============================================================
+      - name: Generate update manifests
+        env:
+          GITHUB_RELEASE_DOWNLOAD_BASE: https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import glob
+          import hashlib
+          import json
+          import os
+
+          tag = "${{ steps.meta.outputs.tag }}"
+          release_download_base = os.environ["GITHUB_RELEASE_DOWNLOAD_BASE"]
+
+          for apk in glob.glob("dist/*.apk"):
+              base = os.path.splitext(os.path.basename(apk))[0]
+
+              with open(apk, "rb") as fh:
+                  content = fh.read()
+
+              data = {
+                  "name": tag,
+                  "desc": f"{tag} - ${{ steps.meta.outputs.short_sha }}",
+                  "channel": "stable",
+                  "code": int("${{ steps.meta.outputs.version_code }}"),
+                  "apk": f"{release_download_base}/{base}.apk",
+                  "size": len(content),
+                  "sha256": hashlib.sha256(content).hexdigest(),
+              }
+
+              with open(f"dist/{base}.json", "w", encoding="utf-8") as fh:
+                  json.dump(data, fh, ensure_ascii=False, indent=2)
+                  fh.write("\n")
+          PY
+
+          ls -lh dist/
+
+      # ============================================================
+      # Create GitHub Release
+      # ============================================================
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          NOTES="${{ inputs.release_notes }}"
+
+          if [ -z "$NOTES" ]; then
+            NOTES="创维专用测试版 ${{ steps.meta.outputs.tag }}（应用名：创维影视 / 包名：com.fongmi.android.chuangwei）"
+          fi
+
+          gh release create \
+            "${{ steps.meta.outputs.tag }}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "${{ steps.meta.outputs.title }}" \
+            --notes "$NOTES" \
+            dist/*.apk \
+            dist/*.json
+
+          echo "✅ GitHub Release 创建成功"
