@@ -63,6 +63,7 @@ import androidx.viewbinding.ViewBinding;
 
 import com.bumptech.glide.request.transition.Transition;
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.diag.ChuangweiProbe;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.DanmakuApi;
@@ -1216,6 +1217,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     private void setEmpty(boolean finish) {
+        ChuangweiProbe.event("SET-EMPTY", "collect=" + isFromCollect() + " finishFlag=" + finish);
         if (isFromCollect() || finish) {
             finish();
         } else if (getName().isEmpty() && !(getId() != null && getId().startsWith("msearch:"))) {
@@ -5656,6 +5658,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
 
     @Override
     protected void onError(String msg) {
+        ChuangweiProbe.playbackError(msg);
         try {
             if (com.fongmi.android.tv.player.extractor.Push.isHandoff()) {
                 com.fongmi.android.tv.player.extractor.Push.consumeHandoff();
