@@ -976,16 +976,14 @@ jobs:
           echo "=========================================="
 
 
-      - name: Trigger MPV branch build
-        if: github.ref_name == 'main'
+      - name: Trigger MPV branch check
+        if: github.ref_name == 'main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
         run: |
-          echo "=========================================="
-          echo "触发 MPV 分支构建（自动触发：auto=true，MPV 侧按上游同步判断）"
-          echo "=========================================="
+          echo "启动 MPV 分支检查；是否构建由 MPV 分支自己的未发布提交决定"
           gh workflow run android-release.yml \
             --repo "${GITHUB_REPOSITORY}" \
             --ref MPV \
             -f auto=true
-          echo "✅ 已向 MPV 分支提交 workflow_dispatch(auto=true)"
+          echo "已向 MPV 分支提交检查请求"
