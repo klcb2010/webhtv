@@ -104,7 +104,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix ".smbtest"
+            applicationIdSuffix ".test"
         }
         release {
             minifyEnabled = !fastRelease
