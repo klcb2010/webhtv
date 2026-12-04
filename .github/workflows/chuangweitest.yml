@@ -16,7 +16,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,22 +45,38 @@ jobs:
             "ndk;29.0.14206865" \
             "cmake;3.22.1"
 
+      - name: Configure signing
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.keystore"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } >> local.properties
+          echo "release signing configured"
+
       - name: Apply project modifications
         run: |
           chmod +x ./gradlew
           bash mod/apply.sh
 
-      - name: Assemble test APKs
+      - name: Assemble chuangwei APK
+        env:
+          WEBHTV_APK_SUFFIX: "-chuangweitest"
         run: |
-          ./gradlew \
-            :app:assembleLeanbackArmeabi_v7aDebug \
-            :app:assembleLeanbackArm64_v8aDebug \
-            --no-daemon
+          ./gradlew :app:assembleLeanbackArmeabi_v7aRelease --no-daemon
 
-      - name: Upload test APKs
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: webhtv-chuangwei-test
+          name: webhtv-chuangwei-release
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

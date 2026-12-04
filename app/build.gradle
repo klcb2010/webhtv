@@ -35,7 +35,7 @@ android {
     ndkVersion "29.0.14206865"
 
     defaultConfig {
-        applicationId "com.fongmi.android.tv"
+        applicationId "com.fongmi.android.chuangwei"
         minSdk libs.versions.minSdk.get().toInteger()
         targetSdk libs.versions.targetSdk.get().toInteger()
         versionCode 560
@@ -103,9 +103,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            applicationIdSuffix ".test"
-        }
         release {
             minifyEnabled = !fastRelease
             shrinkResources = !fastRelease
