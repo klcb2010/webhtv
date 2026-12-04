@@ -31,6 +31,7 @@ import androidx.media3.mpvplayer.MpvPlayer;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
+import com.fongmi.android.tv.diag.ChuangweiProbe;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.bean.Danmaku;
@@ -7626,6 +7627,7 @@ public class PlayerManager implements ParseCallback {
 
         @Override
         public void onPlayerError(@NonNull PlaybackException e) {
+            ChuangweiProbe.playerError(e, getVideoFormat());
             App.removeCallbacks(runnable);
             App.removeCallbacks(networkProtectionRunnable);
             if (handleExoDecoderResourcesReclaimed(e)) return;

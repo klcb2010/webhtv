@@ -35,6 +35,7 @@ import androidx.media3.ui.PlayerView;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.diag.ChuangweiProbe;
 import com.fongmi.android.tv.player.PlaybackAutoContext;
 import com.fongmi.android.tv.player.PlaybackTelemetry;
 import com.fongmi.android.tv.player.PlayerManager;
@@ -333,6 +334,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     protected void startPlayer(String key, Result result, boolean useParse, long timeout,
                                MediaMetadata metadata, long startPositionMs) {
+        ChuangweiProbe.startPlayer(key, result == null ? null : result.getRealUrl(), useParse);
         if (rejectUnsupportedDrm(key, result)) {
             return;
         } else if (result.getDrm() != null && !FrameworkMediaDrm.isCryptoSchemeSupported(result.getDrm().getUUID())) {
@@ -701,6 +703,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
         @Override
         public void onExoFirstFrame() {
+            ChuangweiProbe.firstFrame("exo");
             if (!isOwner() || !player().isExo()) return;
             View shutter = getExoView().findViewById(androidx.media3.ui.R.id.exo_shutter);
             if (shutter != null) shutter.setVisibility(View.INVISIBLE);
@@ -891,6 +894,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
             detachSurface();
             onReclaim();
         }
+    }
+
+    @Override
+    public void finish() {
+        ChuangweiProbe.finishTrace("PlaybackActivity.finish");
+        super.finish();
     }
 
     @Override
