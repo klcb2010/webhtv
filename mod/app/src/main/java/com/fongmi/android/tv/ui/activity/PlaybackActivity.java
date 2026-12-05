@@ -34,6 +34,7 @@ import androidx.media3.ui.PlayerView;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.History;
+import com.fongmi.android.tv.BuildConfig;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.diag.ChuangweiProbe;
 import com.fongmi.android.tv.player.PlaybackAutoContext;
@@ -65,6 +66,8 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private boolean audioOnly;
     private boolean redirect;
     private boolean playbackExiting;
+    private boolean allowFinish;
+    private int blockedFinishCount;
     private boolean nativeOutputPending;
     private boolean bound;
     private boolean stop;
@@ -110,6 +113,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     protected void finishPlayback() {
         markPlaybackExiting();
         stopPlayback();
+        allowFinishOnce();
         finish();
     }
 
@@ -427,6 +431,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private void closePiP() {
         if (!isInPictureInPictureMode()) return;
         detach();
+        allowFinishOnce();
         finish();
     }
 
@@ -910,8 +915,31 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     @Override
     public void finish() {
-        ChuangweiProbe.finishTrace("PlaybackActivity.finish");
+        ChuangweiProbe.finishTrace("PlaybackActivity.finish allow=" + allowFinish);
+        if (!allowFinish && BuildConfig.NO_FINISH && hasLivePlayback()) {
+            blockedFinishCount++;
+            ChuangweiProbe.event("FINISH-BLOCKED", "count=" + blockedFinishCount
+                    + " state=" + (mController == null ? -1 : mController.getPlaybackState())
+                    + " service=" + (mService != null));
+            return;
+        }
+        allowFinish = false;
         super.finish();
+    }
+
+    protected void allowFinishOnce() {
+        allowFinish = true;
+    }
+
+    private boolean hasLivePlayback() {
+        try {
+            if (mService != null) return true;
+            if (mController == null) return false;
+            int state = mController.getPlaybackState();
+            return state == Player.STATE_READY || state == Player.STATE_BUFFERING;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     @Override

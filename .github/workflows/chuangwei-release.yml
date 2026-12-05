@@ -1,15 +1,14 @@
 name: Chuangwei Release
 
 on:
-  push:
-    branches:
-      - chuangweitest
-    paths:
-      - ".github/workflows/chuangwei-release.yml"
   workflow_dispatch:
     inputs:
+      variant:
+        description: "normal 或 nofinish（nofinish = 拦截非用户触发的 finish）"
+        required: false
+        default: "nofinish"
       release_tag:
-        description: "留空自动生成：v{版本号}-yyyyMMddHHmm-chuangweitest"
+        description: "留空自动生成"
         required: false
         default: ""
       release_notes:
@@ -137,11 +136,21 @@ jobs:
           )"
 
           TS="$(date +%Y%m%d%H%M)"
-          SUFFIX="-chuangweitest"
+          VARIANT="${{ inputs.variant }}"
 
-          TAG_DEFAULT="v${VERSION_NAME}-${TS}${SUFFIX}"
-          TAG_PATTERN="^v${VERSION_NAME}-[0-9]{12}-chuangweitest$"
-          TAG_EXPECT="v${VERSION_NAME}-yyyyMMddHHmm-chuangweitest"
+          if [ "$VARIANT" = "nofinish" ]; then
+            APK_SUFFIX="-chuangwei_nofinish"
+            TAG_SUFFIX="-chuangwei-nofinish"
+            NO_FINISH_FLAG="true"
+          else
+            APK_SUFFIX="-chuangweitest"
+            TAG_SUFFIX="-chuangwei"
+            NO_FINISH_FLAG="false"
+          fi
+
+          TAG_DEFAULT="v${VERSION_NAME}-${TS}${TAG_SUFFIX}"
+          TAG_PATTERN="^v${VERSION_NAME}-[0-9]{12}-chuangwei(-nofinish)?$"
+          TAG_EXPECT="v${VERSION_NAME}-yyyyMMddHHmm-chuangwei[-nofinish]"
 
           TAG="${{ inputs.release_tag }}"
 
@@ -165,7 +174,9 @@ jobs:
             echo "version_name=$VERSION_NAME"
             echo "version_code=$VERSION_CODE"
             echo "short_sha=$(git rev-parse --short=7 HEAD)"
-            echo "apk_suffix=$SUFFIX"
+            echo "apk_suffix=$APK_SUFFIX"
+            echo "no_finish=$NO_FINISH_FLAG"
+            echo "variant=$VARIANT"
           } >> "$GITHUB_OUTPUT"
 
       # ============================================================
@@ -181,6 +192,7 @@ jobs:
           rm -rf Release/apk
 
           ./gradlew \
+            -PnoFinish=${{ steps.meta.outputs.no_finish }} \
             :app:assembleLeanbackArmeabi_v7aRelease \
             :app:assembleLeanbackArm64_v8aRelease \
             --no-daemon
@@ -250,7 +262,7 @@ jobs:
           NOTES="${{ inputs.release_notes }}"
 
           if [ -z "$NOTES" ]; then
-            NOTES="创维专用测试版 ${{ steps.meta.outputs.tag }}（应用名：创维影视 / 包名：com.fongmi.android.chuangwei）"
+            NOTES="创维专用 ${{ steps.meta.outputs.variant }} 版 ${{ steps.meta.outputs.tag }}（创维影视 / com.fongmi.android.chuangwei）"
           fi
 
           gh release create \

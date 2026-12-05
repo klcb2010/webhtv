@@ -6722,6 +6722,7 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     private void finishVideoPlaybackNow() {
+        allowFinishOnce();
         mViewModel.stopSearch();
         saveHistory(true);
         markPlaybackExiting();
