@@ -431,20 +431,25 @@ jobs:
             exit 0
           fi
 
-          if [ -n "$REL_SHA" ] && git merge-base --is-ancestor "$HEAD_SHA" "$REL_SHA" 2>/dev/null; then
-            echo "HEAD 是最新 Release 的祖先（无更新）→ 跳过"
-            echo "build=false" >> "$GITHUB_OUTPUT"
-            echo "reason=no-commits-after-release" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ -n "$REL_SHA" ]; then
+            # 不依赖提交祖先关系：分支被清理/重建后可能与 Release 历史断开。
+            # 直接比较 Release 与当前 HEAD 的文件树，只把实际源码/资源变化视为待发布内容。
+            if git diff --quiet "$REL_SHA" "$HEAD_SHA" -- . ':(exclude).github/workflows/android-release.yml'; then
+              echo "Release 之后没有源码/资源变化（可能是初始提交、历史重建或仅工作流变更）→ 跳过打包"
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "reason=no-unreleased-content-changes" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            echo "检测到 Release 之后的源码/资源变化 → 需要打包"
+            echo "与最新 Release 相比发生变化的文件："
+            git diff --name-status "$REL_SHA" "$HEAD_SHA" -- . ':(exclude).github/workflows/android-release.yml' | head -50
+          else
+            echo "无法解析最新 Release 对应提交，按安全策略继续打包"
           fi
 
-          echo "存在未发布提交 → 需要打包"
-          if [ -n "$REL_SHA" ]; then
-            echo "Release 之后的提交："
-            git log --oneline "$REL_SHA"..HEAD | head -20 || true
-          fi
           echo "build=true" >> "$GITHUB_OUTPUT"
-          echo "reason=unreleased-commits" >> "$GITHUB_OUTPUT"
+          echo "reason=unreleased-content-changes" >> "$GITHUB_OUTPUT"
 
       - name: Skip remaining steps when no build needed
         if: steps.should_build.outputs.build != 'true'
