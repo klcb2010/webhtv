@@ -1,11 +1,7 @@
 name: Android Release
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/android-release.yml"
+  # 仅定时检查或手动触发；工作流文件自身的提交不启动构建流程。
   schedule:
     # 每天6小时检查是否需要打包
     - cron: "0 */6 * * *"
