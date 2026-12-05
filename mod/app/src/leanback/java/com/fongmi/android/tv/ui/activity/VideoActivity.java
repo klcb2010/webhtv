@@ -64,6 +64,7 @@ import androidx.viewbinding.ViewBinding;
 import com.bumptech.glide.request.transition.Transition;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.diag.ChuangweiProbe;
+import com.fongmi.android.tv.keepalive.KeepAlive;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.DanmakuApi;
@@ -6732,7 +6733,14 @@ public class VideoActivity extends PlaybackActivity implements CustomKeyDownVod.
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        KeepAlive.markPlaying(getKey(), getId(), getName());
+    }
+
+    @Override
     protected void onDestroy() {
+        if (isFinishing()) KeepAlive.clearPlaying();
         mLyricsSearchSeq++;
         mLyricsRefreshSeq++;
         dismissLyricsResultDialog();
