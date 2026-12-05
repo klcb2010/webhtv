@@ -112,18 +112,22 @@ jobs:
             exit 0
           fi
 
-          UNRELEASED_COUNT="$(git rev-list --count "$REL_SHA..$HEAD_SHA")"
+          # 工作流自身的配置提交不算 MPV 应用更新，避免修改本文件后触发重复打包。
+          # 其余路径（源码、资源、mod 等）上的提交仍正常计入。
+          SOURCE_COMMITS="$(git log --format='%H' "$REL_SHA..$HEAD_SHA" -- . ':(exclude).github/workflows/android-release.yml')"
+          UNRELEASED_COUNT="$(printf '%s\n' "$SOURCE_COMMITS" | sed '/^$/d' | wc -l | tr -d ' ')"
+
           if [ "$UNRELEASED_COUNT" -eq 0 ]; then
-            echo "没有尚未发布的 MPV 提交，跳过打包"
+            echo "Release 之后没有 MPV 源码/资源提交（仅工作流配置变更或无提交），跳过打包"
             echo "build=false" >> "$GITHUB_OUTPUT"
-            echo "reason=no-unreleased-mpv-commits" >> "$GITHUB_OUTPUT"
+            echo "reason=no-unreleased-mpv-source-commits" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          echo "检测到 $UNRELEASED_COUNT 个 MPV 未发布提交："
-          git log --oneline "$REL_SHA..$HEAD_SHA" | head -20
+          echo "检测到 $UNRELEASED_COUNT 个 MPV 未发布源码提交："
+          git log --oneline "$REL_SHA..$HEAD_SHA" -- . ':(exclude).github/workflows/android-release.yml' | head -20
           echo "build=true" >> "$GITHUB_OUTPUT"
-          echo "reason=unreleased-mpv-commits" >> "$GITHUB_OUTPUT"
+          echo "reason=unreleased-mpv-source-commits" >> "$GITHUB_OUTPUT"
 
       - name: Skip remaining steps when no build needed
         if: steps.should_build.outputs.build != 'true'
