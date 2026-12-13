@@ -88,7 +88,6 @@
 -dontwarn javax.script.**
 -dontwarn jdk.dynalink.**
 
-
 # Sardine
 -keep class com.thegrizzlylabs.sardineandroid.** { *; }
 
