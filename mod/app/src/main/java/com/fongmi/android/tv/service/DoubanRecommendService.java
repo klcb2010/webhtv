@@ -96,7 +96,7 @@ public final class DoubanRecommendService {
 
     private static String firstDirectorName(String director) {
         if (director == null) return "";
-        String[] parts = director.split("[/,，、|;；\\s]+");
+        String[] parts = director.split("[/,，、|;；]+");
         for (String part : parts) {
             String s = part == null ? "" : part.trim();
             if (!s.isEmpty()) return s;
