@@ -47,20 +47,31 @@ def ensure(path: pathlib.Path, landscape: bool = False):
 
 
 
-def ensure_local_network_permission():
+def ensure_extra_permissions():
     path = ROOT / "app/src/main/AndroidManifest.xml"
     if not path.exists():
         return
     t = path.read_text(encoding="utf-8")
-    permission = 'android.permission.ACCESS_LOCAL_NETWORK'
-    if permission in t:
+    wanted = [
+        "android.permission.ACCESS_LOCAL_NETWORK",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+    ]
+    block = ""
+    added = []
+    for permission in wanted:
+        if permission in t:
+            continue
+        block += '    <uses-permission android:name="%s" />\n' % permission
+        added.append(permission)
+    if not block:
         return
-    block = '    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />\n\n'
-    t = t.replace("<application", block + "    <application", 1)
+    t = t.replace("<application", block + "\n    <application", 1)
     path.write_text(t, encoding="utf-8")
-    print("[mod] registered ACCESS_LOCAL_NETWORK permission")
+    print("[mod] registered permissions", added)
 
 
 ensure(ROOT / "app/src/mobile/AndroidManifest.xml", False)
 ensure(ROOT / "app/src/leanback/AndroidManifest.xml", True)
-ensure_local_network_permission()
+ensure_extra_permissions()
