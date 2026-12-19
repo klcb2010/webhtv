@@ -126,8 +126,9 @@ HOOK = r"""
                     bindAiRecommendList(gen, result);
                 } else if (com.fongmi.android.tv.setting.Setting.getRecommendSource()
                         == com.fongmi.android.tv.setting.Setting.RECOMMEND_AUTO
-                        && com.fongmi.android.tv.setting.Setting.isAiRecommendReady()) {
-                    // 自动：豆瓣/导演均无结果 → AI 兜底
+                        && com.fongmi.android.tv.setting.Setting.isAiRecommendReady()
+                        && isPushTitle(reqTitle)) {
+                    // 自动：AI 大模型只给「推送视频且没有片名」兜底，优先级低于豆瓣/导演/分集
                     loadAiRecommendations(gen, vod, title, 0);
                 } else {
                     // MPV-ADD: 豆瓣、导演都没有更多作品 → 显示「暂无推荐」，不再报「加载失败」
@@ -191,6 +192,20 @@ HOOK = r"""
                 }
             });
         });
+    }
+
+    private static boolean isPushTitle(String title) {
+        if (title == null) return true;
+        String s = title.trim();
+        if (s.isEmpty()) return true;
+        String low = s.toLowerCase(java.util.Locale.ROOT);
+        if (low.startsWith("http") || low.contains("://") || low.contains("pan.") || low.contains("www.")) return true;
+        boolean zh = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x4e00 && c <= 0x9fff) { zh = true; break; }
+        }
+        return !zh && (s.contains(".") || s.contains("/"));
     }
 
     private void showAiRecommendEmpty(int gen) {
