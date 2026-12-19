@@ -136,6 +136,10 @@ public final class DoubanRecommendService {
         if (name == null) return "";
         String s = name.trim();
         if (s.isEmpty()) return "";
+        // 去掉目录与扩展名（如「聊.宅/01-08/S01E01.mkv」）
+        int slash = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\'));
+        if (slash >= 0) s = s.substring(slash + 1);
+        s = s.replaceAll("(?i)\\.(mkv|mp4|avi|ts|rmvb|flv|mov|m4v|wmv|mk3d)\\s*$", "").trim();
         Matcher m = Pattern.compile("[\\[【]([^\\]】]+)[\\]】]").matcher(s);
         if (m.find()) s = m.group(1);
         s = s.replaceAll("[（(][^）)]*[）)]", "");
@@ -143,7 +147,11 @@ public final class DoubanRecommendService {
         s = s.replaceAll("^[0-9\\s~\\-_.]+", "").trim();
         if (s.length() < 2 || s.length() > 20) return "";
         if (s.matches("[0-9a-zA-Z\\s~\\-_.]+")) return "";
-        if (s.matches(".*(预告|花絮|特辑|彩蛋|片花|完整版|抢先看).*")) return "";
+        // 排除网址/站名水印（如「最新电影www.dyg7.com」）与文件路径
+        if (s.matches(".*(www|http|://|\\.com|\\.cn|\\.net|\\.org|/|\\\\)[\\s\\S]*")) return "";
+        if (s.matches(".*(预告|花絮|特辑|彩蛋|片花|完整版|抢先看|全集|最新电影|高清|更新).*")) return "";
+        // 只接受纯中文关键词，避免把「S01E01」「聊.宅」之类当片名去搜
+        if (!isChinese(s)) return "";
         return s;
     }
 
@@ -198,10 +206,14 @@ public final class DoubanRecommendService {
             if (el == null || !el.isJsonObject()) continue;
             JsonObject it = el.getAsJsonObject();
             String id = "";
+            String title = "";
             if (it.has("target") && it.get("target").isJsonObject()) {
                 id = firstString(it.getAsJsonObject("target"), "id");
+                title = firstString(it.getAsJsonObject("target"), "title");
             }
             if (TextUtils.isEmpty(id)) id = firstString(it, "target_id");
+            // 只认片名里包含关键词的搜索结果，避免水印/文件名搜到无关条目后按别的导演推荐
+            if (TextUtils.isEmpty(title) || !title.contains(word)) continue;
             if (!TextUtils.isEmpty(id) && !ids.contains(id)) ids.add(id);
             if (ids.size() >= 3) break;
         }
