@@ -72,6 +72,120 @@ public final class DoubanRecommendService {
         return new ArrayList<>(list.subList(0, MAX));
     }
 
+    /**
+     * 按导演推荐（MPV-ADD）：推送 / 网盘资源在豆瓣查不到条目时，
+     * 用导演名解析豆瓣影人，再取该影人的「导演」作品（排除当前片）。
+     * 没有其它作品（导演只有这一部）时返回空列表，由上层显示「暂无推荐」。
+     */
+    public static List<AiRecommendService.Item> loadByDirector(String director, String exclude) {
+        List<AiRecommendService.Item> out = new ArrayList<>();
+        String name = firstDirectorName(director);
+        if (TextUtils.isEmpty(name)) return out;
+        try {
+            String celebrityId = resolveCelebrityId(name);
+            if (TextUtils.isEmpty(celebrityId)) {
+                com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "no celebrity for " + name);
+                return out;
+            }
+            out.addAll(loadCelebrityWorks(celebrityId, exclude));
+        } catch (Throwable e) {
+            com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "director fail: " + e.getMessage());
+        }
+        return limit(out);
+    }
+
+    private static String firstDirectorName(String director) {
+        if (director == null) return "";
+        String[] parts = director.split("[/,，、|;；\\s]+");
+        for (String part : parts) {
+            String s = part == null ? "" : part.trim();
+            if (!s.isEmpty()) return s;
+        }
+        return "";
+    }
+
+    private static String resolveCelebrityId(String name) throws Exception {
+        String url = "https://movie.douban.com/j/subject_suggest?q="
+                + URLEncoder.encode(name, StandardCharsets.UTF_8.name());
+        String body = OkHttp.string(url, baseHeaders("https://movie.douban.com/"));
+        if (TextUtils.isEmpty(body) || !body.trim().startsWith("[")) return null;
+        JsonArray arr = JsonParser.parseString(body).getAsJsonArray();
+        for (JsonElement el : arr) {
+            if (el == null || !el.isJsonObject()) continue;
+            JsonObject o = el.getAsJsonObject();
+            String type = o.has("type") && !o.get("type").isJsonNull() ? o.get("type").getAsString() : "";
+            String link = o.has("url") && !o.get("url").isJsonNull() ? o.get("url").getAsString() : "";
+            if (!"celebrity".equalsIgnoreCase(type) && !link.contains("/celebrity/")) continue;
+            if (o.has("id") && !o.get("id").isJsonNull()) {
+                try {
+                    String id = o.get("id").getAsString();
+                    if (!TextUtils.isEmpty(id)) return id;
+                } catch (Throwable ignored) {}
+            }
+            Matcher m = Pattern.compile("/celebrity/(\\d+)").matcher(link);
+            if (m.find()) return m.group(1);
+        }
+        return null;
+    }
+
+    private static List<AiRecommendService.Item> loadCelebrityWorks(String celebrityId, String exclude) throws Exception {
+        List<AiRecommendService.Item> out = new ArrayList<>();
+        String page = "https://m.douban.com/movie/celebrity/" + celebrityId;
+        String url = "https://m.douban.com/rexxar/api/v2/celebrity/" + celebrityId + "/works?count=50";
+        Map<String, String> headers = baseHeaders(page);
+        headers.put("Referer", page);
+        headers.put("Accept", "application/json, text/plain, */*");
+        String body = OkHttp.string(url, headers);
+        if (TextUtils.isEmpty(body)) return out;
+        JsonElement root = JsonParser.parseString(body);
+        if (!root.isJsonObject()) return out;
+        JsonObject rootObj = root.getAsJsonObject();
+        if (!rootObj.has("works") || !rootObj.get("works").isJsonArray()) return out;
+        JsonArray arr = rootObj.getAsJsonArray("works");
+        String excludeBase = baseTitle(exclude);
+        LinkedHashMap<String, AiRecommendService.Item> map = new LinkedHashMap<>();
+        for (JsonElement el : arr) {
+            if (el == null || !el.isJsonObject()) continue;
+            JsonObject o = el.getAsJsonObject();
+            if (!isDirectorRole(o)) continue;
+            if (!o.has("work") || !o.get("work").isJsonObject()) continue;
+            JsonObject work = o.getAsJsonObject("work");
+            String title = firstString(work, "title");
+            if (TextUtils.isEmpty(title)) continue;
+            title = title.trim();
+            if (!excludeBase.isEmpty() && baseTitle(title).equals(excludeBase)) continue;
+            int year = 0;
+            try {
+                String ys = firstString(work, "year").replaceAll("\\D", "");
+                if (!ys.isEmpty()) year = Integer.parseInt(ys.substring(0, Math.min(4, ys.length())));
+            } catch (Throwable ignored) {}
+            map.put(title, new AiRecommendService.Item(title, year, firstString(work, "type"), ""));
+            if (map.size() >= MAX) break;
+        }
+        out.addAll(map.values());
+        return out;
+    }
+
+    private static boolean isDirectorRole(JsonObject item) {
+        if (item == null || !item.has("roles") || !item.get("roles").isJsonArray()) return false;
+        for (JsonElement r : item.getAsJsonArray("roles")) {
+            if (r == null || r.isJsonNull()) continue;
+            try {
+                String role = r.getAsString();
+                if (role != null && role.contains("导演")) return true;
+            } catch (Throwable ignored) {}
+        }
+        return false;
+    }
+
+    /** 去掉括号补充（如「（臻彩）」）与符号，用于比较当前片与导演作品名。 */
+    private static String baseTitle(String title) {
+        if (title == null) return "";
+        String s = title.replaceAll("[（(][^）)]*[）)]", "");
+        s = s.replaceAll("[\\s\\-_·:：,，.。!！?？]+", "");
+        return s.toLowerCase(java.util.Locale.ROOT);
+    }
+
     private static String resolveSubjectId(String q) throws Exception {
         String url = "https://movie.douban.com/j/subject_suggest?q="
                 + URLEncoder.encode(q, StandardCharsets.UTF_8.name());
