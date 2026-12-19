@@ -86,6 +86,7 @@ HOOK = r"""
         com.fongmi.android.tv.utils.Task.execute(() -> {
             java.util.List<com.fongmi.android.tv.service.AiRecommendService.Item> items = null;
             boolean directorTried = false;
+            boolean episodeTried = false;
             for (int i = 0; i < 2; i++) {
                 if (gen != mAiRecommendGen) return;
                 try {
@@ -101,6 +102,18 @@ HOOK = r"""
                             com.fongmi.android.tv.utils.ModDebugLog.w("DoubanRecommend", "director fallback " + dir + " -> " + (items == null ? 0 : items.size()));
                             if (items != null && !items.isEmpty()) break;
                         }
+                    }
+                    // MPV-ADD: 导演字段为空时，用分集标题反查导演（如「01~4K [美人首(一)]」→「美人首」→ 豆瓣 → 导演 → 该导演其它作品）
+                    if ((items == null || items.isEmpty()) && !episodeTried && reqVod != null) {
+                        episodeTried = true;
+                        try {
+                            java.util.List<String> kws = com.fongmi.android.tv.service.DoubanRecommendService.episodeKeywords(reqVod);
+                            if (kws != null && !kws.isEmpty()) {
+                                items = com.fongmi.android.tv.service.DoubanRecommendService.loadByEpisodeKeywords(kws, reqTitle);
+                                com.fongmi.android.tv.utils.ModDebugLog.w("DoubanRecommend", "episode fallback " + kws + " -> " + (items == null ? 0 : items.size()));
+                                if (items != null && !items.isEmpty()) break;
+                            }
+                        } catch (Throwable ignored) {}
                     }
                 } catch (Exception e) {
                     try { Thread.sleep(500L * (i + 1)); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); return; }

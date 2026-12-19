@@ -94,6 +94,206 @@ public final class DoubanRecommendService {
         return limit(out);
     }
 
+    // ---------------- 分集名反查（如「01~4K [美人首(一)]」→「美人首」） ----------------
+
+    /** 从剧集的分集标题里提取候选关键词，按出现次数排序（同单元的多集标题会重复）。 */
+    public static List<String> episodeKeywords(com.fongmi.android.tv.bean.Vod vod) {
+        List<String> out = new ArrayList<>();
+        if (vod == null) return out;
+        try {
+            List<com.fongmi.android.tv.bean.Flag> flags = vod.getFlags();
+            if (flags == null) return out;
+            LinkedHashMap<String, Integer> counts = new LinkedHashMap<>();
+            int seen = 0;
+            for (com.fongmi.android.tv.bean.Flag flag : flags) {
+                if (flag == null) continue;
+                List<com.fongmi.android.tv.bean.Episode> episodes = flag.getEpisodes();
+                if (episodes == null) continue;
+                for (com.fongmi.android.tv.bean.Episode episode : episodes) {
+                    if (seen++ > 200) break;
+                    String keyword = keywordFromEpisode(episode == null ? "" : episode.getName());
+                    if (keyword.isEmpty()) continue;
+                    Integer old = counts.get(keyword);
+                    counts.put(keyword, old == null ? 1 : old + 1);
+                }
+            }
+            List<Map.Entry<String, Integer>> list = new ArrayList<>(counts.entrySet());
+            list.sort((a, b) -> b.getValue() - a.getValue());
+            for (Map.Entry<String, Integer> entry : list) {
+                if (out.size() >= 3) break;
+                out.add(entry.getKey());
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    private static String keywordFromEpisode(String name) {
+        if (name == null) return "";
+        String s = name.trim();
+        if (s.isEmpty()) return "";
+        Matcher m = Pattern.compile("[\\[【]([^\\]】]+)[\\]】]").matcher(s);
+        if (m.find()) s = m.group(1);
+        s = s.replaceAll("[（(][^）)]*[）)]", "");
+        s = s.replaceAll("第?\\s*[0-9一二三四五六七八九十百]+\\s*[集期话回].*$", "").trim();
+        s = s.replaceAll("^[0-9\\s~\\-_.]+", "").trim();
+        if (s.length() < 2 || s.length() > 20) return "";
+        if (s.matches("[0-9a-zA-Z\\s~\\-_.]+")) return "";
+        if (s.matches(".*(预告|花絮|特辑|彩蛋|片花|完整版|抢先看).*")) return "";
+        return s;
+    }
+
+    /** 分集名 → 豆瓣条目 → 导演 → 该导演其它作品；命中不到时再借豆瓣讨论区的高频词反查剧名。 */
+    public static List<AiRecommendService.Item> loadByEpisodeKeywords(List<String> keywords, String exclude) {
+        List<AiRecommendService.Item> out = new ArrayList<>();
+        if (keywords == null || keywords.isEmpty()) return out;
+        for (String keyword : keywords) {
+            if (TextUtils.isEmpty(keyword)) continue;
+            out = bySubjectWord(keyword, exclude);
+            if (!out.isEmpty()) return limit(out);
+            for (String related : discussionKeywords(keyword)) {
+                out = bySubjectWord(related, exclude);
+                if (!out.isEmpty()) return limit(out);
+            }
+        }
+        return limit(out);
+    }
+
+    private static List<AiRecommendService.Item> bySubjectWord(String word, String exclude) {
+        List<AiRecommendService.Item> out = new ArrayList<>();
+        try {
+            for (String id : searchSubjectIds(word)) {
+                String directors = fetchDirectors(id);
+                if (TextUtils.isEmpty(directors)) continue;
+                out = loadByDirector(directors, exclude);
+                if (!out.isEmpty()) return out;
+            }
+        } catch (Throwable e) {
+            com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "episode word fail " + word + ": " + e.getMessage());
+        }
+        return out;
+    }
+
+    private static List<String> searchSubjectIds(String word) throws Exception {
+        List<String> ids = new ArrayList<>();
+        String url = "https://m.douban.com/rexxar/api/v2/search/subjects?q="
+                + URLEncoder.encode(word, StandardCharsets.UTF_8.name());
+        Map<String, String> headers = baseHeaders("https://m.douban.com/search/");
+        headers.put("Accept", "application/json, text/plain, */*");
+        String body = OkHttp.string(url, headers);
+        if (TextUtils.isEmpty(body)) return ids;
+        JsonElement root = JsonParser.parseString(body);
+        if (!root.isJsonObject()) return ids;
+        JsonObject o = root.getAsJsonObject();
+        if (!o.has("subjects")) return ids;
+        JsonElement subjects = o.get("subjects");
+        if (subjects == null || !subjects.isJsonObject()) return ids;
+        JsonElement items = subjects.getAsJsonObject().get("items");
+        if (items == null || !items.isJsonArray()) return ids;
+        for (JsonElement el : items.getAsJsonArray()) {
+            if (el == null || !el.isJsonObject()) continue;
+            JsonObject it = el.getAsJsonObject();
+            String id = "";
+            if (it.has("target") && it.get("target").isJsonObject()) {
+                id = firstString(it.getAsJsonObject("target"), "id");
+            }
+            if (TextUtils.isEmpty(id)) id = firstString(it, "target_id");
+            if (!TextUtils.isEmpty(id) && !ids.contains(id)) ids.add(id);
+            if (ids.size() >= 3) break;
+        }
+        return ids;
+    }
+
+    private static String fetchDirectors(String subjectId) {
+        String[] paths = {
+                "https://m.douban.com/rexxar/api/v2/tv/" + subjectId + "?ck=&for_mobile=1",
+                "https://m.douban.com/rexxar/api/v2/movie/" + subjectId + "?ck=&for_mobile=1"
+        };
+        Map<String, String> headers = baseHeaders("https://m.douban.com/movie/subject/" + subjectId + "/");
+        headers.put("Accept", "application/json, text/plain, */*");
+        for (String url : paths) {
+            try {
+                String body = OkHttp.string(url, headers);
+                if (TextUtils.isEmpty(body) || body.trim().startsWith("<")) continue;
+                JsonElement root = JsonParser.parseString(body);
+                if (!root.isJsonObject()) continue;
+                JsonObject o = root.getAsJsonObject();
+                if (!o.has("directors") || !o.get("directors").isJsonArray()) continue;
+                StringBuilder sb = new StringBuilder();
+                for (JsonElement el : o.getAsJsonArray("directors")) {
+                    if (el == null || !el.isJsonObject()) continue;
+                    String name = firstString(el.getAsJsonObject(), "name");
+                    if (TextUtils.isEmpty(name)) continue;
+                    if (sb.length() > 0) sb.append(" / ");
+                    sb.append(name.trim());
+                }
+                if (sb.length() > 0) return sb.toString();
+            } catch (Throwable ignored) {
+            }
+        }
+        return "";
+    }
+
+    /** 豆瓣讨论区搜索该词 → 标题里反复出现的 2~4 字词（如「美人首」的讨论里高频出现「聊斋」）。 */
+    private static List<String> discussionKeywords(String word) {
+        List<String> out = new ArrayList<>();
+        try {
+            String url = "https://m.douban.com/rexxar/api/v2/search?q="
+                    + URLEncoder.encode(word, StandardCharsets.UTF_8.name());
+            Map<String, String> headers = baseHeaders("https://m.douban.com/search/");
+            headers.put("Accept", "application/json, text/plain, */*");
+            String body = OkHttp.string(url, headers);
+            if (TextUtils.isEmpty(body)) return out;
+            JsonElement root = JsonParser.parseString(body);
+            if (!root.isJsonObject()) return out;
+            JsonObject o = root.getAsJsonObject();
+            if (!o.has("contents")) return out;
+            JsonElement contents = o.get("contents");
+            if (contents == null || !contents.isJsonObject()) return out;
+            JsonElement items = contents.getAsJsonObject().get("items");
+            if (items == null || !items.isJsonArray()) return out;
+            LinkedHashMap<String, Integer> counts = new LinkedHashMap<>();
+            int seen = 0;
+            for (JsonElement el : items.getAsJsonArray()) {
+                if (seen++ >= 20) break;
+                if (el == null || !el.isJsonObject()) continue;
+                JsonObject it = el.getAsJsonObject();
+                String title = "";
+                if (it.has("target") && it.get("target").isJsonObject()) {
+                    title = firstString(it.getAsJsonObject("target"), "title");
+                }
+                if (TextUtils.isEmpty(title)) continue;
+                String rest = title.replace(word, "");
+                for (int size = 2; size <= 4; size++) {
+                    for (int i = 0; i + size <= rest.length(); i++) {
+                        String gram = rest.substring(i, i + size);
+                        if (!isChinese(gram)) continue;
+                        Integer old = counts.get(gram);
+                        counts.put(gram, old == null ? 1 : old + 1);
+                    }
+                }
+            }
+            List<Map.Entry<String, Integer>> list = new ArrayList<>(counts.entrySet());
+            list.sort((a, b) -> b.getValue() - a.getValue());
+            for (Map.Entry<String, Integer> entry : list) {
+                if (entry.getValue() < 3) break;
+                if (out.size() >= 3) break;
+                out.add(entry.getKey());
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    private static boolean isChinese(String value) {
+        if (value == null || value.isEmpty()) return false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < 0x4e00 || c > 0x9fff) return false;
+        }
+        return true;
+    }
+
     private static String firstDirectorName(String director) {
         if (director == null) return "";
         String[] parts = director.split("[/,，、|;；]+");
