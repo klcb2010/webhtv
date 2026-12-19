@@ -82,13 +82,25 @@ HOOK = r"""
             return;
         }
         final String reqTitle = title == null ? "" : title;
+        final com.fongmi.android.tv.bean.Vod reqVod = vod;
         com.fongmi.android.tv.utils.Task.execute(() -> {
             java.util.List<com.fongmi.android.tv.service.AiRecommendService.Item> items = null;
+            boolean directorTried = false;
             for (int i = 0; i < 2; i++) {
                 if (gen != mAiRecommendGen) return;
                 try {
                     items = com.fongmi.android.tv.service.DoubanRecommendService.load(reqTitle);
                     if (items != null && !items.isEmpty()) break;
+                    // MPV-ADD: 豆瓣查不到条目（推送 / 网盘资源）→ 按导演推荐该导演的其它作品
+                    if (!directorTried && reqVod != null) {
+                        directorTried = true;
+                        String dir = "";
+                        try { dir = reqVod.getDirector(); } catch (Throwable ignored) {}
+                        if (dir != null && !dir.trim().isEmpty()) {
+                            items = com.fongmi.android.tv.service.DoubanRecommendService.loadByDirector(dir, reqTitle);
+                            if (items != null && !items.isEmpty()) break;
+                        }
+                    }
                 } catch (Exception e) {
                     try { Thread.sleep(500L * (i + 1)); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); return; }
                 }
@@ -99,11 +111,13 @@ HOOK = r"""
                 if (result != null && !result.isEmpty()) {
                     bindAiRecommendList(gen, result);
                 } else if (com.fongmi.android.tv.setting.Setting.getRecommendSource()
-                        == com.fongmi.android.tv.setting.Setting.RECOMMEND_AUTO) {
-                    // 自动：豆瓣无结果 → AI 兜底
+                        == com.fongmi.android.tv.setting.Setting.RECOMMEND_AUTO
+                        && com.fongmi.android.tv.setting.Setting.isAiRecommendReady()) {
+                    // 自动：豆瓣/导演均无结果 → AI 兜底
                     loadAiRecommendations(gen, vod, title, 0);
                 } else {
-                    hideAiRecommendPanel();
+                    // MPV-ADD: 豆瓣、导演都没有更多作品 → 显示「暂无推荐」，不再报「加载失败」
+                    showAiRecommendEmpty(gen);
                 }
             });
         });
@@ -158,10 +172,28 @@ HOOK = r"""
                 if (result != null && !result.isEmpty()) {
                     bindAiRecommendList(gen, result);
                 } else {
-                    showAiRecommendRetry(gen, reqVod, reqTitle, error);
+                    // MPV-ADD: AI 也拿不到结果时显示「暂无推荐」，不再显示「加载失败」
+                    showAiRecommendEmpty(gen);
                 }
             });
         });
+    }
+
+    private void showAiRecommendEmpty(int gen) {
+        if (gen != mAiRecommendGen || isFinishing()) return;
+        try {
+            if (mBinding.aiRecommendPanel == null) return;
+            mBinding.aiRecommendPanel.setVisibility(android.view.View.VISIBLE);
+            mBinding.aiRecommendLabel.setText(getString(R.string.personal_recommend_section));
+            mBinding.aiRecommendList.removeAllViews();
+            com.google.android.material.textview.MaterialTextView tv = new com.google.android.material.textview.MaterialTextView(this);
+            tv.setText(R.string.ai_recommend_empty);
+            styleAiRecommendChip(tv);
+            tv.setFocusable(false);
+            tv.setClickable(false);
+            mBinding.aiRecommendList.addView(tv);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void showAiRecommendRetry(int gen, com.fongmi.android.tv.bean.Vod vod, String title, Exception error) {
