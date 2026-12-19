@@ -98,6 +98,7 @@ HOOK = r"""
                         try { dir = reqVod.getDirector(); } catch (Throwable ignored) {}
                         if (dir != null && !dir.trim().isEmpty()) {
                             items = com.fongmi.android.tv.service.DoubanRecommendService.loadByDirector(dir, reqTitle);
+                            com.fongmi.android.tv.utils.ModDebugLog.w("DoubanRecommend", "director fallback " + dir + " -> " + (items == null ? 0 : items.size()));
                             if (items != null && !items.isEmpty()) break;
                         }
                     }
