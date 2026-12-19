@@ -1385,7 +1385,18 @@ public class Setting {
     }
 
     public static boolean hasFileAccess() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return Environment.isExternalStorageManager();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (Environment.isExternalStorageManager()) return true;
+            // Android 13+ 媒体权限（HyperOS 弹「音乐和音频」等）：任意已授权即算已授权，避免每次启动重复弹窗
+            if (Build.VERSION.SDK_INT >= 33) {
+                try {
+                    if (ContextCompat.checkSelfPermission(App.get(), "android.permission.READ_MEDIA_IMAGES") == PackageManager.PERMISSION_GRANTED) return true;
+                    if (ContextCompat.checkSelfPermission(App.get(), "android.permission.READ_MEDIA_VIDEO") == PackageManager.PERMISSION_GRANTED) return true;
+                    if (ContextCompat.checkSelfPermission(App.get(), "android.permission.READ_MEDIA_AUDIO") == PackageManager.PERMISSION_GRANTED) return true;
+                } catch (Throwable ignored) {}
+            }
+            return false;
+        }
         return ContextCompat.checkSelfPermission(App.get(), Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED && ContextCompat.checkSelfPermission(App.get(), Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
 
