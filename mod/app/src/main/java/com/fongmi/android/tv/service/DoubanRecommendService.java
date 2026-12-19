@@ -26,6 +26,10 @@ public final class DoubanRecommendService {
 
     private static final String TAG = "DoubanRecommend";
     private static final int MAX = 8;
+    private static final int REC_COUNT = 30;   // 拉取候选数（需逐条过滤「在哪儿看」）
+    private static final int PROBE_MAX = 12;   // 单次推荐最多探测多少条详情
+    private static final java.util.concurrent.ConcurrentHashMap<String, Boolean> AVAIL_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private static final Pattern SUBJECT_ID = Pattern.compile("/subject/(\\d+)/");
     private static final Pattern REC_BLOCK = Pattern.compile(
             "recommendations-bd[\\s\\S]*?</div>", Pattern.CASE_INSENSITIVE);
@@ -354,6 +358,14 @@ public final class DoubanRecommendService {
             if (TextUtils.isEmpty(title)) continue;
             title = title.trim();
             if (!excludeBase.isEmpty() && baseTitle(title).equals(excludeBase)) continue;
+            // MPV-ADD: 只推荐豆瓣有「在哪儿看」的作品（未上映/刚立项的过滤掉）
+            if (work.has("has_linewatch") && !work.get("has_linewatch").isJsonNull()) {
+                boolean has = false;
+                try { has = work.get("has_linewatch").getAsBoolean(); } catch (Throwable ignored) {}
+                if (!has) continue;
+            } else if (!probeWatchable(firstString(work, "id"), new int[]{1})) {
+                continue;
+            }
             int year = 0;
             try {
                 String ys = firstString(work, "year").replaceAll("\\D", "");
@@ -411,9 +423,9 @@ public final class DoubanRecommendService {
         List<AiRecommendService.Item> out = new ArrayList<>();
         // movie / tv 都试
         String[] paths = {
-                "https://m.douban.com/rexxar/api/v2/movie/" + subjectId + "/recommendations?count=" + MAX,
-                "https://m.douban.com/rexxar/api/v2/tv/" + subjectId + "/recommendations?count=" + MAX,
-                "https://m.douban.com/rexxar/api/v2/subject/" + subjectId + "/recommendations?count=" + MAX
+                "https://m.douban.com/rexxar/api/v2/movie/" + subjectId + "/recommendations?count=" + REC_COUNT,
+                "https://m.douban.com/rexxar/api/v2/tv/" + subjectId + "/recommendations?count=" + REC_COUNT,
+                "https://m.douban.com/rexxar/api/v2/subject/" + subjectId + "/recommendations?count=" + REC_COUNT
         };
         Map<String, String> headers = baseHeaders("https://m.douban.com/movie/subject/" + subjectId + "/");
         headers.put("Accept", "application/json, text/plain, */*");
@@ -432,6 +444,7 @@ public final class DoubanRecommendService {
                 }
                 if (arr == null) continue;
                 LinkedHashMap<String, AiRecommendService.Item> map = new LinkedHashMap<>();
+                int[] budget = new int[]{PROBE_MAX};
                 for (JsonElement el : arr) {
                     if (el == null || !el.isJsonObject()) continue;
                     JsonObject o = el.getAsJsonObject();
@@ -439,6 +452,12 @@ public final class DoubanRecommendService {
                     if (TextUtils.isEmpty(title)) continue;
                     title = title.trim();
                     if (title.equals(exclude) || title.equals(exclude.trim())) continue;
+                    // MPV-ADD: 只推荐豆瓣有「在哪儿看」的条目（未上映/刚立项的过滤掉）
+                    String sid = firstString(o, "id");
+                    if (!TextUtils.isEmpty(sid)) {
+                        if (budget[0] <= 0) break;
+                        if (!probeWatchable(sid, budget)) continue;
+                    }
                     int year = 0;
                     try {
                         if (o.has("year") && !o.get("year").isJsonNull()) {
@@ -471,15 +490,68 @@ public final class DoubanRecommendService {
         if (block.find()) section = block.group();
         Matcher m = REC_ITEM.matcher(section);
         LinkedHashMap<String, AiRecommendService.Item> map = new LinkedHashMap<>();
+        int[] budget = new int[]{PROBE_MAX};
         while (m.find()) {
             String title = m.group(2) == null ? "" : m.group(2).trim();
             if (title.isEmpty() || title.equals(exclude)) continue;
             if (title.contains("的图片") || title.length() > 30) continue;
+            String sid = m.group(1);
+            if (!TextUtils.isEmpty(sid)) {
+                if (budget[0] <= 0) break;
+                if (!probeWatchable(sid, budget)) continue;
+            }
             map.put(title, new AiRecommendService.Item(title, 0, "", ""));
             if (map.size() >= MAX) break;
         }
         out.addAll(map.values());
         return out;
+    }
+
+    /** 豆瓣条目是否有「在哪儿看」标记（vendors / linewatches 非空，或 has_linewatch=true）。 */
+    private static boolean probeWatchable(String subjectId, int[] budget) {
+        if (TextUtils.isEmpty(subjectId)) return true;
+        Boolean cached = AVAIL_CACHE.get(subjectId);
+        if (cached != null) return cached;
+        if (budget != null) {
+            if (budget[0] <= 0) return false;
+            budget[0]--;
+        }
+        boolean ok = false;
+        try {
+            ok = fetchWatchable(subjectId);
+        } catch (Throwable ignored) {}
+        if (AVAIL_CACHE.size() > 256) AVAIL_CACHE.clear();
+        AVAIL_CACHE.put(subjectId, ok);
+        return ok;
+    }
+
+    private static boolean fetchWatchable(String subjectId) {
+        String[] paths = {
+                "https://m.douban.com/rexxar/api/v2/tv/" + subjectId + "?ck=&for_mobile=1",
+                "https://m.douban.com/rexxar/api/v2/movie/" + subjectId + "?ck=&for_mobile=1"
+        };
+        Map<String, String> headers = baseHeaders("https://m.douban.com/movie/subject/" + subjectId + "/");
+        headers.put("Accept", "application/json, text/plain, */*");
+        for (String url : paths) {
+            try {
+                String body = OkHttp.string(url, headers);
+                if (TextUtils.isEmpty(body) || body.trim().startsWith("<")) continue;
+                JsonElement root = JsonParser.parseString(body);
+                if (!root.isJsonObject()) continue;
+                JsonObject o = root.getAsJsonObject();
+                if (!o.has("title") || TextUtils.isEmpty(firstString(o, "title"))) continue;
+                if (o.has("vendors") && o.get("vendors").isJsonArray()
+                        && o.getAsJsonArray("vendors").size() > 0) return true;
+                if (o.has("linewatches") && o.get("linewatches").isJsonArray()
+                        && o.getAsJsonArray("linewatches").size() > 0) return true;
+                if (o.has("has_linewatch") && !o.get("has_linewatch").isJsonNull()) {
+                    try { return o.get("has_linewatch").getAsBoolean(); } catch (Throwable ignored) {}
+                }
+                return false;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     private static String firstString(JsonObject o, String... keys) {
