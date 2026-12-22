@@ -89,6 +89,7 @@ public class SettingPersonalActivity extends BaseActivity {
         } catch (Throwable ignored) {} } catch (Throwable ignored) {}
         try { mBinding.mpvFontScale.setOnClickListener(this::setMpvFontScale); } catch (Throwable ignored) {}
         try { mBinding.debugLog.setOnClickListener(this::setDebugLog); } catch (Throwable ignored) {}
+        try { mBinding.fileAccessPrompt.setOnClickListener(this::setFileAccessPrompt); } catch (Throwable ignored) {}
         try { mBinding.webviewLive.setOnClickListener(this::setWebViewLive); } catch (Throwable ignored) {}
         try { mBinding.recommendSource.setOnClickListener(this::setRecommendSource); } catch (Throwable ignored) {}
         try {
@@ -121,6 +122,7 @@ public class SettingPersonalActivity extends BaseActivity {
         }
         mBinding.playBackToDetailText.setText(getSwitch(Setting.isPlayBackToDetail()));
         try { mBinding.showVideoSizeSettingText.setText(getSwitch(Setting.isShowVideoSize())); } catch (Throwable ignored) {}
+        try { mBinding.fileAccessPromptText.setText(getSwitch(Setting.isFileAccessPrompt())); } catch (Throwable ignored) {}
         mBinding.searchThreadText.setText(String.valueOf(Setting.getSearchThread()));
         mBinding.subtitleAutoMatchText.setText(getSwitch(Setting.isSubtitleAutoMatchEnabled()));
         String lang = Setting.getSubtitlePreferredLanguage();
@@ -431,6 +433,14 @@ public class SettingPersonalActivity extends BaseActivity {
 
 
     /** MPV-BRANCH-ONLY: 播放器临时调试日志开关，点一下立即生效 */
+    private void setFileAccessPrompt(View view) {
+        Setting.putFileAccessPrompt(!Setting.isFileAccessPrompt());
+        try {
+            mBinding.fileAccessPromptText.setText(getSwitch(Setting.isFileAccessPrompt()));
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void setDebugLog(View view) {
         boolean next = !com.fongmi.android.tv.utils.ModDebugLog.isRuntimeOverrideOn();
         com.fongmi.android.tv.utils.ModDebugLog.setRuntimeOverride(next);
