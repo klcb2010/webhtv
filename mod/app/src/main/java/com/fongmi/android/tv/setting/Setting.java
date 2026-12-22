@@ -1706,6 +1706,15 @@ public class Setting {
         Prefers.put("smb_entry_enabled", enabled);
     }
 
+    /** 个性设置：所有文件访问权限提示（默认关）。开启时 App 启动会申请文件/媒体权限。 */
+    public static boolean isFileAccessPrompt() {
+        return Prefers.getBoolean("file_access_prompt", false);
+    }
+
+    public static void putFileAccessPrompt(boolean enabled) {
+        Prefers.put("file_access_prompt", enabled);
+    }
+
     /** MPV 分支：直播期间临时强制使用 EXO，默认开启。 */
     public static boolean isLiveForceExo() {
         return Prefers.getBoolean("live_force_exo", true);
