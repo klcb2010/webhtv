@@ -23,7 +23,10 @@ public class PermissionUtil {
         if (hasFileAccess(callback)) return;
         SpiderDebug.log("permission", "request file access managerAvailable=%s", Setting.hasFileManager());
         if (Setting.hasFileManager()) PermissionX.init(activity).permissions().requestManageExternalStoragePermissionNow(new PermissionCallback(result -> finishFileRequest(callback, result)));
-        else if (Build.VERSION.SDK_INT >= 33) PermissionX.init(activity).permissions(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO).request(new PermissionCallback(result -> finishFileRequest(callback, result)));
+        else if (Build.VERSION.SDK_INT >= 33) {
+            // MOD: Android 13+ 且无「所有文件访问权限」页面时不再申请媒体权限（HyperOS 会弹「音乐和音频」），静默返回
+            if (callback != null) callback.accept(false);
+        }
         else PermissionX.init(activity).permissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE).request(new PermissionCallback(result -> finishFileRequest(callback, result)));
     }
 
@@ -31,7 +34,10 @@ public class PermissionUtil {
         if (hasFileAccess(callback)) return;
         SpiderDebug.log("permission", "request file access managerAvailable=%s", Setting.hasFileManager());
         if (Setting.hasFileManager()) PermissionX.init(fragment).permissions().requestManageExternalStoragePermissionNow(new PermissionCallback(result -> finishFileRequest(callback, result)));
-        else if (Build.VERSION.SDK_INT >= 33) PermissionX.init(fragment).permissions(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO).request(new PermissionCallback(result -> finishFileRequest(callback, result)));
+        else if (Build.VERSION.SDK_INT >= 33) {
+            // MOD: Android 13+ 且无「所有文件访问权限」页面时不再申请媒体权限（HyperOS 会弹「音乐和音频」），静默返回
+            if (callback != null) callback.accept(false);
+        }
         else PermissionX.init(fragment).permissions(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE).request(new PermissionCallback(result -> finishFileRequest(callback, result)));
     }
 
