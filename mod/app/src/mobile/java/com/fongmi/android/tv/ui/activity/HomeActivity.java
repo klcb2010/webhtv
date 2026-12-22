@@ -105,8 +105,11 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         mChrome = new WebHomeChromeController(this, mBinding, this, savedInstanceState, WebHomeChromeStartup.restore(mStartupConfig));
         mBinding.getRoot().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> checkWindowShape(right - left, bottom - top));
         mBinding.navigation.setOnItemSelectedListener(this);
-        // MOD: 启动不再自动申请存储/媒体权限（覆盖安装会被系统重置权限，导致每次启动重复弹窗）；已授权时才请求通知权限
-        if (Setting.hasFileAccess()) PermissionUtil.requestNotify(this);
+        // MOD: 仅首次安装启动时申请权限；覆盖安装（系统会重置权限）不再重复弹窗
+        if (!com.github.catvod.utils.Prefers.getBoolean("mod_perm_prompted")) {
+            com.github.catvod.utils.Prefers.put("mod_perm_prompted", true);
+            PermissionUtil.requestFile(this, allGranted -> PermissionUtil.requestNotify(this));
+        }
         initFragment(savedInstanceState);
         setNavigation();
         initConfig();
