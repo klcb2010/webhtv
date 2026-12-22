@@ -165,14 +165,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private void initAfterFirstFrame() {
         SpiderDebug.log("startup", "home first frame cost=%sms", System.currentTimeMillis() - App.time());
         App.post(this::initConfig, 80);
-        // MOD: 仅首次安装启动时申请权限；覆盖安装（系统会重置权限）不再重复弹窗
-        App.post(() -> {
-            if (isFinishing()) return;
-            if (!com.github.catvod.utils.Prefers.getBoolean("mod_perm_prompted")) {
-                com.github.catvod.utils.Prefers.put("mod_perm_prompted", true);
-                PermissionUtil.requestFile(this, allGranted -> PermissionUtil.requestNotify(this));
-            }
-        }, 1800);
+        // MOD: 「所有文件访问权限提示」开关（个性设置，默认关）；关闭时启动不申请权限，避免覆盖安装后反复弹窗
+        App.post(() -> { if (!isFinishing() && Setting.isFileAccessPrompt()) PermissionUtil.requestFile(this, allGranted -> PermissionUtil.requestNotify(this)); }, 1800);
         App.post(() -> DLNARendererService.start(this), 2500);
         scheduleAutoCheckUpdate();
     }
