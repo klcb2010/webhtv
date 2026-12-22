@@ -54,9 +54,6 @@ def ensure_extra_permissions():
     t = path.read_text(encoding="utf-8")
     wanted = [
         "android.permission.ACCESS_LOCAL_NETWORK",
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.READ_MEDIA_AUDIO",
     ]
     block = ""
     added = []
