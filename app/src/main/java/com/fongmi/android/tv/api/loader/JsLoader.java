@@ -8,57 +8,49 @@ import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.crawler.SpiderNull;
 
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class JsLoader {
 
-    private final SpiderCache spiders = new SpiderCache("js");
+    private final ConcurrentHashMap<String, Spider> spiders;
     private final Loader loader;
+    private volatile String recent;
 
     public JsLoader() {
-        this(new Loader());
-    }
-
-    JsLoader(Loader loader) {
-        this.loader = loader;
+        spiders = new ConcurrentHashMap<>();
+        loader = new Loader();
     }
 
     public void clear() {
-        clearNowAndReturnCleanup().run();
-    }
-
-    Runnable clearNowAndReturnCleanup() {
-        Runnable cleanup = spiders.clear();
-        clearModules();
-        return cleanup;
-    }
-
-    protected void clearModules() {
+        spiders.values().forEach(Spider::destroy);
         Module.get().clear();
+        spiders.clear();
+        recent = null;
     }
 
     public void setRecent(String recent) {
-        spiders.setRecent(recent);
+        this.recent = recent;
     }
 
     public Spider getSpider(String key, String api, String ext, String jar) {
-        try {
-            return spiders.get(new SpiderCache.Key(key, api, ext, jar), () -> createSpider(key, api, ext, jar));
-        } catch (Throwable e) {
-            SpiderDebug.log("JsLoader", "JS spider init failed: key=%s api=%s", key, api);
-            SpiderDebug.log("JsLoader", e);
-            e.printStackTrace();
-            return new SpiderNull();
-        }
-    }
-
-    protected Spider createSpider(String key, String api, String ext, String jar) throws Exception {
-        Spider spider = loader.spider(api, BaseLoader.get().dex(jar));
-        spider.siteKey = key;
-        spider.init(App.get(), ext);
-        return spider;
+        return spiders.computeIfAbsent(key, k -> {
+            try {
+                Spider spider = loader.spider(api, BaseLoader.get().dex(jar));
+                spider.siteKey = key;
+                spider.init(App.get(), ext);
+                return spider;
+            } catch (Throwable e) {
+                SpiderDebug.log("JsLoader", "JS spider init failed: key=%s api=%s", key, api);
+                SpiderDebug.log("JsLoader", e);
+                e.printStackTrace();
+                return new SpiderNull();
+            }
+        });
     }
 
     public Object[] proxy(Map<String, String> params) throws Exception {
-        return spiders.proxy(params);
+        if (recent == null) return null;
+        Spider spider = spiders.get(recent);
+        return spider != null ? spider.proxy(params) : null;
     }
 }

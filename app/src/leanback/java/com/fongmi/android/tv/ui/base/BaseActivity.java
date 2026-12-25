@@ -21,7 +21,6 @@ import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.server.process.ApkUrlPush;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.custom.CustomWallView;
-import com.fongmi.android.tv.ui.custom.RecyclerSafe;
 import com.fongmi.android.tv.utils.Util;
 
 import org.greenrobot.eventbus.EventBus;
@@ -100,9 +99,15 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     private void postRecyclerUpdate(RecyclerView view, Runnable update) {
-        if (isFinishing() || isDestroyed()) return;
-        RecyclerSafe.run(view, () -> {
-            if (!isFinishing() && !isDestroyed()) update.run();
+        view.post(new Runnable() {
+            @Override
+            public void run() {
+                if (view.isComputingLayout()) {
+                    view.postOnAnimation(this);
+                    return;
+                }
+                update.run();
+            }
         });
     }
 

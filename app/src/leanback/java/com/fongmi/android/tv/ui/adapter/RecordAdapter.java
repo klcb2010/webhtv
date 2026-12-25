@@ -80,10 +80,8 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
 
         @Override
         public boolean onLongClick(View v) {
-            int pos = getBindingAdapterPosition();
-            if (pos == RecyclerView.NO_POSITION || pos >= mItems.size()) return false;
-            mItems.remove(pos);
-            notifyItemRemoved(pos);
+            mItems.remove(getLayoutPosition());
+            notifyItemRemoved(getLayoutPosition());
             listener.onDataChanged(getItemCount());
             Setting.putKeyword(App.gson().toJson(mItems));
             return true;

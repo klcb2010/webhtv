@@ -10,7 +10,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterQuickBinding;
 import com.fongmi.android.tv.setting.SiteHealthStore;
-import com.fongmi.android.tv.ui.custom.RecyclerSafe;
 import com.fongmi.android.tv.utils.ResUtil;
 
 import java.util.ArrayList;
@@ -20,7 +19,6 @@ public class QuickAdapter extends RecyclerView.Adapter<QuickAdapter.ViewHolder> 
 
     private final OnClickListener mListener;
     private final List<Vod> mItems;
-    private RecyclerView mRecyclerView;
     private int width;
     private int nextFocusUp;
     private int nextFocusDown;
@@ -32,54 +30,34 @@ public class QuickAdapter extends RecyclerView.Adapter<QuickAdapter.ViewHolder> 
         width = (ResUtil.getScreenWidth() - space) / 4;
     }
 
-    @Override
-    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
-        super.onAttachedToRecyclerView(recyclerView);
-        mRecyclerView = recyclerView;
-    }
-
-    @Override
-    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
-        if (mRecyclerView == recyclerView) mRecyclerView = null;
-        super.onDetachedFromRecyclerView(recyclerView);
-    }
-
     public void addAll(List<Vod> items) {
-        if (items == null || items.isEmpty()) return;
-        List<Vod> copy = new ArrayList<>(items);
-        RecyclerSafe.run(mRecyclerView, () -> {
-            int start = mItems.size();
-            mItems.addAll(copy);
-            notifyItemRangeInserted(start, copy.size());
-        });
+        if (items.isEmpty()) return;
+        int start = mItems.size();
+        mItems.addAll(items);
+        notifyItemRangeInserted(start, items.size());
     }
 
     public void remove(int position) {
-        RecyclerSafe.run(mRecyclerView, () -> {
-            if (position < 0 || position >= mItems.size()) return;
-            mItems.remove(position);
-            notifyItemRemoved(position);
-        });
+        mItems.remove(position);
+        notifyItemRemoved(position);
     }
 
     public void clear() {
-        RecyclerSafe.run(mRecyclerView, () -> {
-            mItems.clear();
-            notifyDataSetChanged();
-        });
+        mItems.clear();
+        notifyDataSetChanged();
     }
 
     public void setNextFocus(int nextFocusUp, int nextFocusDown) {
         if (this.nextFocusUp == nextFocusUp && this.nextFocusDown == nextFocusDown) return;
         this.nextFocusUp = nextFocusUp;
         this.nextFocusDown = nextFocusDown;
-        RecyclerSafe.updateChildFocusIds(mRecyclerView, View.NO_ID, nextFocusUp, nextFocusDown);
+        notifyDataSetChanged();
     }
 
     public void setWidth(int width) {
         if (this.width == width) return;
         this.width = width;
-        RecyclerSafe.run(mRecyclerView, this::notifyDataSetChanged);
+        notifyDataSetChanged();
     }
 
     public Vod get(int position) {
@@ -116,13 +94,6 @@ public class QuickAdapter extends RecyclerView.Adapter<QuickAdapter.ViewHolder> 
         holder.binding.getRoot().setNextFocusUpId(nextFocusUp == 0 ? View.NO_ID : nextFocusUp);
         holder.binding.getRoot().setNextFocusDownId(nextFocusDown == 0 ? View.NO_ID : nextFocusDown);
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
-    }
-
-    @Override
-    public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
-        super.onViewAttachedToWindow(holder);
-        holder.itemView.setNextFocusUpId(nextFocusUp == 0 ? View.NO_ID : nextFocusUp);
-        holder.itemView.setNextFocusDownId(nextFocusDown == 0 ? View.NO_ID : nextFocusDown);
     }
 
     public interface OnClickListener {

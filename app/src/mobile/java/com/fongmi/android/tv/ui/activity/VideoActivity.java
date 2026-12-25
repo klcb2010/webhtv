@@ -239,7 +239,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     private AlertDialog mKaraokeResultDialog;
     private boolean mSuppressKaraokeResultAction;
     private boolean mRestoringConfigurationPlayback;
-    private float mSpeedBeforeBoost;
     private boolean mSkipKaraokeTrackAutoLoad;
     private BottomSheetDialog mLyricsResultDialog;
     private BottomSheetDialog mAudioQueueDialog;
@@ -268,7 +267,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     private String mArtworkRequestOwner;
     private Vod mPendingDetailVod;
     private Result mPendingPlayerResult;
-    private int mExpectedPlayerTaskId;
     private int mAudioArtworkColor = Color.rgb(55, 45, 68);
     private final Map<String, String> mAudioQueueFlags = new HashMap<>();
     private final Map<String, String> mAudioQueueTitles = new HashMap<>();
@@ -1237,23 +1235,14 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     private void getDetail() {
-        mSpeedBeforeBoost = 0f;
         detailStartTime = System.currentTimeMillis();
         detailHealthRecorded = false;
-        mExpectedPlayerTaskId = 0;
-        mPendingDetailVod = null;
-        mPendingPlayerResult = null;
         SpiderDebug.log("video-flow", "detail start key=%s id=%s name=%s", getKey(), getId(), getName());
-        boolean preservePlayback = mRestoringConfigurationPlayback && service() != null && !player().isEmpty();
-        mViewModel.detailContent(getKey(), getId(), !preservePlayback);
+        mViewModel.detailContent(getKey(), getId());
     }
 
     private void getDetail(Vod item) {
         revealManualSearch = false;
-        mExpectedPlayerTaskId = 0;
-        mPendingDetailVod = null;
-        mPendingPlayerResult = null;
-        mViewModel.stopPlayer();
         if (!isAutoMode()) mViewModel.stopSearch();
         saveHistory();
         getIntent().putExtra("key", item.getSiteKey());
@@ -1273,7 +1262,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     private void setDetail(Result result) {
-        if (result == null || isFinishing() || isDestroyed()) return;
         long cost = System.currentTimeMillis() - detailStartTime;
         SpiderDebug.log("video-flow", "detail finish cost=%dms empty=%s msg=%s", cost, result.getList().isEmpty(), result.getMsg());
         recordDetailHealth(result, cost);
@@ -1381,15 +1369,13 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         clearKaraokeState();
         if (shouldUseImmersiveAudio()) setAudioStageVisible(true);
         mViewModel.playerContent(getKey(), playFlag, episode.getUrl());
-        mExpectedPlayerTaskId = mViewModel.getCurrentPlayerTaskId();
         mBinding.control.title.setSelected(true);
         updateHistory(episode);
         showProgress();
     }
 
     private void setPlayer(Result result) {
-        if (result == null || isFinishing() || isDestroyed()) return;
-        if (mExpectedPlayerTaskId == 0 || mExpectedPlayerTaskId != mViewModel.getCurrentPlayerTaskId()) return;
+        if (isFinishing() || isDestroyed()) return;
         if (service() == null) {
             mPendingPlayerResult = result;
             return;
@@ -5789,7 +5775,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     protected void onReclaim() {
-        Result result = mViewModel.getActivePlayerValue();
+        Result result = mViewModel.getPlayer().getValue();
         if (result != null) setPlayer(result);
     }
 
@@ -6318,20 +6304,16 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     @Override
     public void onSpeedUp() {
         if (!player().isPlaying()) return;
-        if (mSpeedBeforeBoost <= 0f) mSpeedBeforeBoost = player().getSpeed();
         mBinding.widget.speed.setVisibility(View.VISIBLE);
         mBinding.widget.speed.startAnimation(ResUtil.getAnim(R.anim.forward));
-        float boostSpeed = Math.max(PlayerSetting.getSpeed(), mSpeedBeforeBoost < 2.0f ? 2.0f : mSpeedBeforeBoost);
-        mBinding.control.action.speed.setText(player().setSpeed(boostSpeed));
+        mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getSpeed()));
     }
 
     @Override
     public void onSpeedEnd() {
         mBinding.widget.speed.clearAnimation();
-        float restoreSpeed = mSpeedBeforeBoost > 0f ? mSpeedBeforeBoost : PlayerSetting.getDefaultSpeed();
-        mSpeedBeforeBoost = 0f;
-        mBinding.control.action.speed.setText(player().setSpeed(restoreSpeed));
-        if (mHistory != null) mHistory.setSpeed(player().getSpeed());
+        mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getDefaultSpeed()));
+        mHistory.setSpeed(player().getSpeed());
     }
 
     @Override
@@ -6582,7 +6564,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     protected void onDestroy() {
-        mSpeedBeforeBoost = 0f;
         if (mCustomButtonPlayer != null) {
             mCustomButtonPlayer.removeCustomButtonStateListener(mCustomButtonStateListener);
             mCustomButtonPlayer = null;

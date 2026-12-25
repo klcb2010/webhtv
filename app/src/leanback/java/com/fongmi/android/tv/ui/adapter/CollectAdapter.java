@@ -11,7 +11,6 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.bean.Collect;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterTypeBinding;
-import com.fongmi.android.tv.ui.custom.RecyclerSafe;
 import com.fongmi.android.tv.utils.ResUtil;
 
 import java.util.ArrayList;
@@ -21,23 +20,10 @@ public class CollectAdapter extends RecyclerView.Adapter<CollectAdapter.ViewHold
 
     private final OnClickListener listener;
     private final List<Collect> mItems;
-    private RecyclerView mRecyclerView;
 
     public CollectAdapter(OnClickListener listener) {
         this.listener = listener;
         mItems = new ArrayList<>();
-    }
-
-    @Override
-    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
-        super.onAttachedToRecyclerView(recyclerView);
-        mRecyclerView = recyclerView;
-    }
-
-    @Override
-    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
-        if (mRecyclerView == recyclerView) mRecyclerView = null;
-        super.onDetachedFromRecyclerView(recyclerView);
     }
 
     public interface OnClickListener {
@@ -50,27 +36,18 @@ public class CollectAdapter extends RecyclerView.Adapter<CollectAdapter.ViewHold
     }
 
     public void add(Collect item) {
-        if (item == null) return;
-        RecyclerSafe.run(mRecyclerView, () -> {
-            mItems.add(item);
-            notifyItemInserted(mItems.size() - 1);
-        });
+        mItems.add(item);
+        notifyItemInserted(mItems.size() - 1);
     }
 
     public void add(List<Vod> items) {
-        if (items == null || items.isEmpty()) return;
-        List<Vod> copy = new ArrayList<>(items);
-        RecyclerSafe.run(mRecyclerView, () -> {
-            if (mItems.isEmpty()) return;
-            mItems.get(0).getList().addAll(copy);
-        });
+        if (mItems.isEmpty()) return;
+        mItems.get(0).getList().addAll(items);
     }
 
     public void clear() {
-        RecyclerSafe.run(mRecyclerView, () -> {
-            mItems.clear();
-            notifyDataSetChanged();
-        });
+        mItems.clear();
+        notifyDataSetChanged();
     }
 
     public Collect get(int position) {
@@ -87,21 +64,17 @@ public class CollectAdapter extends RecyclerView.Adapter<CollectAdapter.ViewHold
     }
 
     public void setSelected(int position) {
-        if (position < 0 || position >= mItems.size()) return;
-        int previous = -1;
-        for (int i = 0; i < mItems.size(); i++) {
-            if (mItems.get(i).isSelected()) {
-                previous = i;
-                break;
-            }
-        }
-        if (previous == position && mItems.get(position).isSelected()) return;
-        for (int i = 0; i < mItems.size(); i++) if (i != position) mItems.get(i).setSelected(false);
-        mItems.get(position).setSelected(true);
-        final int previousPosition = previous;
-        RecyclerSafe.run(mRecyclerView, () -> {
-            if (previousPosition >= 0 && previousPosition < mItems.size()) notifyItemChanged(previousPosition);
-            if (position >= 0 && position < mItems.size() && position != previousPosition) notifyItemChanged(position);
+        int old = getPosition();
+        if (old == position) return;
+        for (int i = 0; i < mItems.size(); i++) mItems.get(i).setSelected(i == position);
+        notifyChanged(old);
+        notifyChanged(position);
+    }
+
+    private void notifyChanged(int position) {
+        if (position < 0 || position >= getItemCount()) return;
+        App.post(() -> {
+            if (position >= 0 && position < getItemCount()) notifyItemChanged(position);
         });
     }
 
