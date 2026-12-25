@@ -109,7 +109,7 @@ jobs:
           # 取最新非 draft Release（含 prerelease）
           RELEASE_JSON="$(
             gh api "repos/fish2018/webhtv/releases?per_page=10" \
-              --jq '[.[] | select(.draft == false)] | .[0] // empty' \
+              --jq '[.[] | select(.draft == false and .prerelease == false)] | .[0] // empty' \
               2>/dev/null || true
           )"
 
@@ -391,7 +391,7 @@ jobs:
 
           LATEST_JSON="$(
             gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=10" \
-              --jq '[.[] | select(.draft == false)] | .[0] // empty' \
+              --jq '[.[] | select(.draft == false and .prerelease == false and (((.tag_name // "") | endswith("-mpv")) | not))] | .[0] // empty' \
               2>/dev/null || true
           )"
 
