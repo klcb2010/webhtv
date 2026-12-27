@@ -1,0 +1,114 @@
+name: FengMi Merge Simulation
+
+on:
+  push:
+    branches:
+      - fengmi
+    paths:
+      - .github/workflows/fengmi-merge-simulation.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    name: Simulate FongMi upstream merge
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout fengmi branch
+        uses: actions/checkout@v4
+        with:
+          ref: fengmi
+          fetch-depth: 0
+          token: ${{ secrets.PAT_TOKEN || github.token }}
+
+      - name: Fetch FongMi upstream
+        id: merge
+        shell: bash
+        run: |
+          set -euo pipefail
+          UPSTREAM_URL="https://github.com/FongMi/TV.git"
+          UPSTREAM_BRANCH="fongmi"
+          # The old fish baseline (1a19fee) and current FongMi head diverged.
+          # 4573249 is their verified common ancestor; use it as the synthetic
+          # three-way merge base so fish/MPV changes are compared against the
+          # exact upstream history shared by both lines.
+          BASELINE="4573249cd6679c6becca9957f6a011bf6c4a5afd"
+          LOCAL_HEAD="$(git rev-parse HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch --no-tags "$UPSTREAM_URL" "refs/heads/$UPSTREAM_BRANCH"
+          UPSTREAM_HEAD="$(git rev-parse FETCH_HEAD)"
+
+          if ! git cat-file -e "$BASELINE^{commit}"; then
+            echo "::error::Verified common ancestor is missing from fetched FongMi history"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$BASELINE" "$UPSTREAM_HEAD"; then
+            echo "::error::FongMi upstream history no longer contains the expected common ancestor"
+            exit 1
+          fi
+
+          # Re-parent the current MPV tree onto the shared FongMi ancestor.
+          # This creates a disposable synthetic commit; it does not rewrite
+          # or push the user's MPV history.
+          LOCAL_TREE="$(git rev-parse "$LOCAL_HEAD^{tree}")"
+          SYNTHETIC_LOCAL="$(git commit-tree "$LOCAL_TREE" -p "$BASELINE" -m "Simulation: MPV tree based on FongMi common ancestor")"
+
+          git switch --detach "$SYNTHETIC_LOCAL"
+          set +e
+          git -c merge.conflictStyle=zdiff3 merge --no-commit --no-ff "$UPSTREAM_HEAD"
+          MERGE_EXIT=$?
+          set -e
+
+          mkdir -p merge-report
+          {
+            echo "# FengMi merge simulation"
+            echo
+            echo "- Local branch: fengmi"
+            echo "- Local HEAD: $LOCAL_HEAD"
+            echo "- FongMi branch: $UPSTREAM_BRANCH"
+            echo "- FongMi HEAD: $UPSTREAM_HEAD"
+            echo "- Synthetic merge base: $BASELINE"
+            echo "- Merge exit code: $MERGE_EXIT"
+            echo
+            if [ "$MERGE_EXIT" -eq 0 ]; then
+              echo "## Result"
+              echo "No content conflicts. Merge tree can be reviewed before committing."
+              git diff --cached --stat || true
+              git diff --stat || true
+              echo "conflicts=0" >> "$GITHUB_OUTPUT"
+            else
+              echo "## Conflicting paths"
+              git diff --name-only --diff-filter=U | tee merge-report/conflicts.txt
+              echo
+              echo "## Conflict count"
+              git diff --name-only --diff-filter=U | wc -l
+              echo
+              echo "## Conflict directory summary"
+              git diff --name-only --diff-filter=U | awk -F/ '{print $1 "/" $2}' | sort | uniq -c | sort -nr
+              echo "conflicts=$(git diff --name-only --diff-filter=U | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
+            fi
+          } | tee merge-report/REPORT.md
+
+          {
+            echo "local_head=$LOCAL_HEAD"
+            echo "upstream_head=$UPSTREAM_HEAD"
+            echo "baseline=$BASELINE"
+            echo "merge_exit=$MERGE_EXIT"
+          } >> "$GITHUB_OUTPUT"
+
+          # Keep the run successful so the conflict report remains available;
+          # this workflow never pushes or changes fengmi.
+          git merge --abort 2>/dev/null || true
+
+      - name: Upload merge report
+        uses: actions/upload-artifact@v4
+        with:
+          name: fengmi-merge-simulation
+          path: merge-report/
+          if-no-files-found: error
+          retention-days: 14
