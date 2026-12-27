@@ -11,6 +11,8 @@ on:
       - app/build.gradle
       - gradle/libs.versions.toml
       - mod/hooks/inject_smb_dependencies.py
+      - mod/hooks/fix_fengmi_gradle_variant_scope.py
+      - mod/apply.sh
   workflow_dispatch:
 
 permissions:
