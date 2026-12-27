@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/fengmi-merge-simulation.yml
       - mod/hooks/inject_youtube_home_fallback.py
+      - gradle/wrapper/gradle-wrapper.properties
   workflow_dispatch:
 
 permissions:
