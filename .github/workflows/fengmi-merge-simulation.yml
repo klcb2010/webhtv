@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   simulate:
@@ -121,3 +121,118 @@ jobs:
           path: merge-report/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Build local-preserving merge candidate
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOCAL_HEAD="${{ steps.merge.outputs.local_head }}"
+          UPSTREAM_HEAD="${{ steps.merge.outputs.upstream_head }}"
+          BASELINE="${{ steps.merge.outputs.baseline }}"
+          mkdir -p candidate-report
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          LOCAL_TREE="$(git rev-parse "$LOCAL_HEAD^{tree}")"
+          SYNTHETIC_LOCAL="$(git commit-tree "$LOCAL_TREE" -p "$BASELINE" -m "Simulation: MPV tree based on FongMi common ancestor")"
+          git switch --detach "$SYNTHETIC_LOCAL"
+
+          set +e
+          git -c merge.conflictStyle=zdiff3 merge -X ours --no-commit --no-ff "$UPSTREAM_HEAD"
+          MERGE_EXIT=$?
+          set -e
+
+          UNRESOLVED="$(git diff --name-only --diff-filter=U)"
+          if [ -n "$UNRESOLVED" ]; then
+            printf '%s\n' "$UNRESOLVED" > candidate-report/unresolved-after-ours.txt
+            {
+              echo "# Local-preserving merge candidate"
+              echo
+              echo "- Merge strategy: -X ours"
+              echo "- Unresolved files: $(printf '%s\n' "$UNRESOLVED" | wc -l | tr -d ' ')"
+              echo
+              echo "$UNRESOLVED"
+            } | tee candidate-report/CANDIDATE.md
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          MERGED_TREE="$(git write-tree)"
+          CANDIDATE_SHA="$(git commit-tree "$MERGED_TREE" -p "$LOCAL_HEAD" -p "$UPSTREAM_HEAD" -m "Merge FongMi/TV fongmi into fengmi (local-preserving first pass)")"
+          git switch --detach "$CANDIDATE_SHA"
+          {
+            echo "# Local-preserving merge candidate"
+            echo
+            echo "- Merge strategy: `-X ours`"
+            echo "- Local parent: $LOCAL_HEAD"
+            echo "- FongMi parent: $UPSTREAM_HEAD"
+            echo "- Candidate commit: $CANDIDATE_SHA"
+            echo "- Unresolved files: 0"
+            echo
+            echo "This candidate is not pushed until both full-build variants compile."
+          } | tee candidate-report/CANDIDATE.md
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "candidate_sha=$CANDIDATE_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21 for candidate validation
+        if: steps.candidate.outputs.ready == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Android SDK for candidate validation
+        if: steps.candidate.outputs.ready == 'true'
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android build packages
+        if: steps.candidate.outputs.ready == 'true'
+        run: |
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-37.0" \
+            "build-tools;37.0.0" \
+            "ndk;29.0.14206865"
+
+      - name: Apply MPV branch mod patches
+        if: steps.candidate.outputs.ready == 'true'
+        run: |
+          if [ -f mod/apply.sh ]; then
+            bash mod/apply.sh
+          fi
+          if [ -f scripts/verify_mpv_native_assets.sh ]; then
+            bash scripts/verify_mpv_native_assets.sh --require-elf
+          fi
+
+      - name: Build Leanback and Mobile ARM64 debug candidates
+        id: build
+        if: steps.candidate.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          mkdir -p candidate-report
+          ./gradlew \
+            :app:assembleLeanbackArm64_v8aDebug \
+            :app:assembleMobileArm64_v8aDebug \
+            --no-daemon 2>&1 | tee candidate-report/build.log
+          find app/build/outputs/apk -type f -name '*.apk' -printf '%p %s bytes\n' | tee candidate-report/apks.txt
+
+      - name: Upload candidate validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fengmi-candidate-validation
+          path: candidate-report/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Push tested merge candidate to fengmi
+        if: steps.candidate.outputs.ready == 'true' && steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          git push origin "${{ steps.candidate.outputs.candidate_sha }}:refs/heads/fengmi"
