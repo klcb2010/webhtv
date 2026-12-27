@@ -6,6 +6,7 @@ on:
       - fengmi
     paths:
       - .github/workflows/fengmi-merge-simulation.yml
+      - mod/hooks/inject_youtube_home_fallback.py
   workflow_dispatch:
 
 permissions:
