@@ -8,6 +8,9 @@ on:
       - .github/workflows/fengmi-merge-simulation.yml
       - mod/hooks/inject_youtube_home_fallback.py
       - gradle/wrapper/gradle-wrapper.properties
+      - app/build.gradle
+      - gradle/libs.versions.toml
+      - mod/hooks/inject_smb_dependencies.py
   workflow_dispatch:
 
 permissions:
@@ -234,6 +237,10 @@ jobs:
           if [ -f scripts/verify_mpv_native_assets.sh ]; then
             bash scripts/verify_mpv_native_assets.sh --require-elf
           fi
+          cp app/build.gradle candidate-report/app-build-after-mod.gradle
+          nl -ba app/build.gradle > candidate-report/app-build-numbered.txt
+          cp gradle/libs.versions.toml candidate-report/libs-versions-after-mod.toml
+          cp settings.gradle candidate-report/settings-after-merge.gradle
 
       - name: Build Leanback and Mobile ARM64 debug candidates
         id: build
@@ -246,7 +253,7 @@ jobs:
           ./gradlew \
             :app:assembleLeanbackArm64_v8aDebug \
             :app:assembleMobileArm64_v8aDebug \
-            --no-daemon 2>&1 | tee candidate-report/build.log
+            --no-daemon --stacktrace 2>&1 | tee candidate-report/build.log
           find app/build/outputs/apk -type f -name '*.apk' -printf '%p %s bytes\n' | tee candidate-report/apks.txt
 
       - name: Upload candidate validation report
