@@ -13,6 +13,8 @@ on:
       - mod/hooks/inject_smb_dependencies.py
       - mod/hooks/fix_fengmi_gradle_variant_scope.py
       - mod/apply.sh
+      - catvod/src/main/java/com/github/catvod/net/OkProxySelector.java
+      - catvod/src/main/java/com/github/catvod/net/OkHttp.java
   workflow_dispatch:
 
 permissions:
