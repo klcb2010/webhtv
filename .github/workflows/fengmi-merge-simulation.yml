@@ -190,6 +190,20 @@ jobs:
             exit 0
           fi
 
+          # These layouts were structurally redesigned upstream and must stay paired
+          # with Honey's PlaybackSettingTabs implementation; a line-level merge
+          # can otherwise leave mismatched custom-view tags.
+          SPECIAL_FONGMI_FILES=(
+            "app/src/leanback/res/layout/dialog_danmaku_setting.xml"
+          )
+          for path in "${SPECIAL_FONGMI_FILES[@]}"; do
+            if git cat-file -e "$UPSTREAM_HEAD:$path" 2>/dev/null; then
+              git checkout "$UPSTREAM_HEAD" -- "$path"
+              git add -- "$path"
+              echo "FONGMI_LAYOUT $path" >> candidate-report/resolution-policy.txt
+            fi
+          done
+
           MERGED_TREE="$(git write-tree)"
           # Clear Git's in-progress merge state while keeping the resolved index/tree.
           git merge --quit
@@ -243,6 +257,23 @@ jobs:
           nl -ba app/build.gradle > candidate-report/app-build-numbered.txt
           cp gradle/libs.versions.toml candidate-report/libs-versions-after-mod.toml
           cp settings.gradle candidate-report/settings-after-merge.gradle
+          cp app/src/leanback/res/layout/dialog_danmaku_setting.xml candidate-report/danmaku-layout-after-mod.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          import xml.etree.ElementTree as ET
+          bad = []
+          for path in Path("app/src").rglob("*.xml"):
+              try:
+                  ET.parse(path)
+              except ET.ParseError as exc:
+                  bad.append((path, exc))
+          for path, exc in bad:
+              print(f"[xml-check] {path}: {exc}")
+          if bad:
+              sys.exit(1)
+          print("[xml-check] all app/src XML files are well-formed")
+          PY
 
       - name: Build Leanback and Mobile ARM64 debug candidates
         id: build
