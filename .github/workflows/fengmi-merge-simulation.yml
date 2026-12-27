@@ -145,14 +145,39 @@ jobs:
 
           UNRESOLVED="$(git diff --name-only --diff-filter=U)"
           if [ -n "$UNRESOLVED" ]; then
-            printf '%s\n' "$UNRESOLVED" > candidate-report/unresolved-after-ours.txt
+            printf '%s\n' "$UNRESOLVED" > candidate-report/unresolved-before-stage-resolution.txt
+            : > candidate-report/resolution-policy.txt
+            while IFS= read -r path; do
+              [ -n "$path" ] || continue
+              INDEX_STAGES="$(git ls-files -u -- "$path")"
+              HAS_OURS=0
+              HAS_THEIRS=0
+              printf '%s\n' "$INDEX_STAGES" | awk '$3 == 2 { found=1 } END { exit !found }' && HAS_OURS=1 || true
+              printf '%s\n' "$INDEX_STAGES" | awk '$3 == 3 { found=1 } END { exit !found }' && HAS_THEIRS=1 || true
+              if [ "$HAS_OURS" -eq 1 ]; then
+                git checkout --ours -- "$path"
+                git add -- "$path"
+                echo "LOCAL $path" >> candidate-report/resolution-policy.txt
+              elif [ "$HAS_THEIRS" -eq 1 ]; then
+                git checkout --theirs -- "$path"
+                git add -- "$path"
+                echo "FONGMI $path" >> candidate-report/resolution-policy.txt
+              else
+                git rm -f --ignore-unmatch -- "$path" || true
+                echo "DELETE $path" >> candidate-report/resolution-policy.txt
+              fi
+            done <<< "$UNRESOLVED"
+          fi
+
+          REMAINING="$(git diff --name-only --diff-filter=U)"
+          if [ -n "$REMAINING" ]; then
+            printf '%s\n' "$REMAINING" > candidate-report/unresolved-after-stage-resolution.txt
             {
               echo "# Local-preserving merge candidate"
               echo
-              echo "- Merge strategy: -X ours"
-              echo "- Unresolved files: $(printf '%s\n' "$UNRESOLVED" | wc -l | tr -d ' ')"
+              echo "- Unresolved files after stage-based resolution: $(printf '%s\n' "$REMAINING" | wc -l | tr -d ' ')"
               echo
-              echo "$UNRESOLVED"
+              echo "$REMAINING"
             } | tee candidate-report/CANDIDATE.md
             echo "ready=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -229,8 +254,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Push tested merge candidate to fengmi
-        if: steps.candidate.outputs.ready == 'true' && steps.build.outcome == 'success'
+      - name: Push tested merge candidate to fengmi (held for version review)
+        if: false
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
         run: |
