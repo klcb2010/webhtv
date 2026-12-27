@@ -184,6 +184,8 @@ jobs:
           fi
 
           MERGED_TREE="$(git write-tree)"
+          # Clear Git's in-progress merge state while keeping the resolved index/tree.
+          git merge --quit
           CANDIDATE_SHA="$(git commit-tree "$MERGED_TREE" -p "$LOCAL_HEAD" -p "$UPSTREAM_HEAD" -m "Merge FongMi/TV fongmi into fengmi (local-preserving first pass)")"
           git switch --detach "$CANDIDATE_SHA"
           {
