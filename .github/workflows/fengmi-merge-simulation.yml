@@ -84,6 +84,15 @@ jobs:
             else
               echo "## Conflicting paths"
               git diff --name-only --diff-filter=U | tee merge-report/conflicts.txt
+              git diff --cc --binary > merge-report/conflict-diff.patch || true
+              while IFS= read -r path; do
+                [ -n "$path" ] || continue
+                for stage in 1 2 3; do
+                  target="merge-report/conflict-snapshots/stage-$stage/$path"
+                  mkdir -p "$(dirname "$target")"
+                  git show ":$stage:$path" > "$target" 2>/dev/null || true
+                done
+              done < merge-report/conflicts.txt
               echo
               echo "## Conflict count"
               git diff --name-only --diff-filter=U | wc -l
