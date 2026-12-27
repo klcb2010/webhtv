@@ -253,8 +253,8 @@ jobs:
           chmod +x ./gradlew
           mkdir -p candidate-report
           ./gradlew \
-            :app:assembleLeanbackArm64_v8aDebug \
-            :app:assembleMobileArm64_v8aDebug \
+            :app:assembleLeanbackDebug \
+            :app:assembleMobileDebug \
             --no-daemon --stacktrace 2>&1 | tee candidate-report/build.log
           find app/build/outputs/apk -type f -name '*.apk' -printf '%p %s bytes\n' | tee candidate-report/apks.txt
 
