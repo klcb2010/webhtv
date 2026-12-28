@@ -32,7 +32,7 @@ NEW_XML = '''<?xml version="1.0" encoding="utf-8"?>
         android:layout_width="match_parent"
         android:layout_height="44dp"
         android:background="@drawable/shape_item"
-        android:hint="搜索站点…"
+        android:hint="搜索站点"
         android:imeOptions="actionSearch"
         android:inputType="text"
         android:paddingStart="12dp"
