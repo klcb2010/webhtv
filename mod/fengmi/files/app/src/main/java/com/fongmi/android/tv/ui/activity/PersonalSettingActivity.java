@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -16,7 +15,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.fongmi.android.tv.setting.PersonalSettings;
 
 /**
- * fengmi: 个性设置（独立完整页面，移植项开关列表）。
+ * fengmi: 个性设置（独立完整页面，透明窗口沉浸于系统壁纸，移植项开关列表）。
  */
 public class PersonalSettingActivity extends AppCompatActivity {
 
@@ -33,17 +32,19 @@ public class PersonalSettingActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#FF101418"));
+        scroll.setBackgroundColor(Color.TRANSPARENT);
+        scroll.setFillViewport(true);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(20), dp(28), dp(20), dp(20));
 
         TextView title = new TextView(this);
         title.setText("个性设置");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(16), 0, dp(12));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        title.getPaint().setFakeBoldText(true);
+        title.setShadowLayer(dp(3), 0, dp(1), Color.parseColor("#80000000"));
         root.addView(title);
 
         LinearLayout list = new LinearLayout(this);

@@ -2,6 +2,7 @@ package com.fongmi.android.tv.setting;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -12,7 +13,7 @@ import com.github.catvod.utils.Prefers;
 
 /**
  * fengmi: 个性设置 —— 独立页面（PersonalSettingActivity）的列表内容。
- * 每项 = 项目名 + 当前值（开/关），点击整行切换。
+ * 每项 = 项目名 + 当前值（开/关），半透明圆角卡片，点击切换。
  * 后续移植的鱼壳特征开关都加在这里：KEYS / TITLES / DEFAULTS 各加一项。
  */
 public final class PersonalSettings {
@@ -59,7 +60,16 @@ public final class PersonalSettings {
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(context, 16), dp(context, 16), dp(context, 16), dp(context, 16));
+            row.setPadding(dp(context, 8), dp(context, 8), dp(context, 8), dp(context, 8));
+
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(context, 12));
+            bg.setColor(Color.parseColor("#66000000"));
+            row.setBackground(bg);
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(context, 16);
+            row.setLayoutParams(lp);
 
             TextView title = new TextView(context);
             title.setText(TITLES[i]);
@@ -83,12 +93,7 @@ public final class PersonalSettings {
                 }
             });
 
-            View divider = new View(context);
-            divider.setBackgroundColor(Color.parseColor("#33FFFFFF"));
-            divider.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 1)));
-
             list.addView(row);
-            list.addView(divider);
         }
     }
 }
