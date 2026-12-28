@@ -73,14 +73,25 @@ TV_ROW = '''        <androidx.appcompat.widget.LinearLayoutCompat
 MOBILE_CLICK_ANCHOR = "        mBinding.incognito.setOnClickListener(this::setIncognito);\n"
 MOBILE_CLICK_LINE = (
     "        mBinding.fengmiPersonal.setOnClickListener(v -> "
-    "com.fongmi.android.tv.setting.PersonalSettings.show(requireActivity())); // " + MARKER + "\n"
+    "com.fongmi.android.tv.ui.activity.PersonalSettingActivity.start(requireActivity())); // " + MARKER + "\n"
 )
 
 TV_CLICK_ANCHOR = "        mBinding.module.setOnClickListener(view -> ModuleActivity.start(this));\n"
 TV_CLICK_LINE = (
     "        mBinding.fengmiPersonal.setOnClickListener(view -> "
-    "com.fongmi.android.tv.setting.PersonalSettings.show(this)); // " + MARKER + "\n"
+    "com.fongmi.android.tv.ui.activity.PersonalSettingActivity.start(this)); // " + MARKER + "\n"
 )
+
+
+MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
+MANIFEST_ANCHOR = '''        <activity
+            android:name=".ui.activity.WebActivity"'''
+MANIFEST_ACTIVITY = '''        <activity
+            android:name=".ui.activity.PersonalSettingActivity"
+            android:exported="false"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden" />
+
+'''
 
 
 def patch(path: Path, old: str, new: str) -> None:
@@ -103,6 +114,7 @@ def main() -> None:
     patch(JAVA_M, MOBILE_CLICK_ANCHOR, MOBILE_CLICK_ANCHOR + MOBILE_CLICK_LINE)
     patch(LAYOUT_T, TV_ANCHOR, TV_ROW + TV_ANCHOR)
     patch(JAVA_T, TV_CLICK_ANCHOR, TV_CLICK_ANCHOR + TV_CLICK_LINE)
+    patch(MANIFEST, MANIFEST_ANCHOR, MANIFEST_ACTIVITY + MANIFEST_ANCHOR)
     print("[fengmi] personal settings hook done")
 
 

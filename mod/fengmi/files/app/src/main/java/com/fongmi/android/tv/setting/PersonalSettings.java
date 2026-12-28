@@ -6,15 +6,13 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
-
-import androidx.appcompat.app.AlertDialog;
 
 import com.github.catvod.utils.Prefers;
 
 /**
- * fengmi: 个性设置 —— 列表页（项目名 + 当前值，点击切换；布尔项 开/关）。
+ * fengmi: 个性设置 —— 独立页面（PersonalSettingActivity）的列表内容。
+ * 每项 = 项目名 + 当前值（开/关），点击整行切换。
  * 后续移植的鱼壳特征开关都加在这里：KEYS / TITLES / DEFAULTS 各加一项。
  */
 public final class PersonalSettings {
@@ -52,21 +50,8 @@ public final class PersonalSettings {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics());
     }
 
-    public static void show(Context context) {
-        LinearLayout list = new LinearLayout(context);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(context, 20), dp(context, 4), dp(context, 20), dp(context, 4));
-
-        ScrollView scroll = new ScrollView(context);
-        scroll.addView(list);
-
-        AlertDialog dialog = new AlertDialog.Builder(context)
-                .setTitle("个性设置")
-                .setView(scroll)
-                .setPositiveButton("关闭", null)
-                .create();
-
-        final TextView[] values = new TextView[KEYS.length];
+    /** 把开关列表填进给定的竖向容器（Activity 页面用）。 */
+    public static void bind(Context context, LinearLayout list) {
         for (int i = 0; i < KEYS.length; i++) {
             final int index = i;
             boolean current = Prefers.getBoolean(KEYS[i], DEFAULTS[i]);
@@ -74,7 +59,7 @@ public final class PersonalSettings {
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(context, 14), 0, dp(context, 14));
+            row.setPadding(dp(context, 16), dp(context, 16), dp(context, 16), dp(context, 16));
 
             TextView title = new TextView(context);
             title.setText(TITLES[i]);
@@ -88,22 +73,22 @@ public final class PersonalSettings {
             value.setTextColor(Color.parseColor("#CCFFFFFF"));
             value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             row.addView(value);
-            values[i] = value;
+
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean next = !Prefers.getBoolean(KEYS[index], DEFAULTS[index]);
+                    Prefers.put(KEYS[index], next);
+                    value.setText(label(next));
+                }
+            });
 
             View divider = new View(context);
             divider.setBackgroundColor(Color.parseColor("#33FFFFFF"));
             divider.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 1)));
 
-            row.setOnClickListener(v -> {
-                boolean next = !Prefers.getBoolean(KEYS[index], DEFAULTS[index]);
-                Prefers.put(KEYS[index], next);
-                values[index].setText(label(next));
-            });
-
             list.addView(row);
             list.addView(divider);
         }
-
-        dialog.show();
     }
 }
