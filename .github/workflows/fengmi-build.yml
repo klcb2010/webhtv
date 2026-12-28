@@ -8,6 +8,8 @@ name: FengMi 5.8.9 Build (fengmi)
 #            WebDAV sync entry, runtime-module signer skip)
 #   Stage D: 4 release APKs (leanback/mobile x arm64-v8a/armeabi-v7a)
 #   Stage E: publish Release "fengmi-5.8.9-YYYYMMDD-HHMM"
+#   Cache: Stage A / A2 AARs are cached with actions/cache (keys pinned to the source SHAs),
+#          so later runs skip the ~17 min media3 build and the ~4 min libass build.
 
 on:
   workflow_dispatch:
