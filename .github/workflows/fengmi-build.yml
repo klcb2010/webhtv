@@ -120,6 +120,57 @@ jobs:
           cp -f media3_aars/*.aar app/libs/
           ls -l app/libs | tail -30
 
+      - name: Unify MPV/FFmpeg native libs from official FongMi releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/nat
+          dl() { curl -fsSL --retry 3 -H "Authorization: Bearer ${GH_TOKEN}" -o "$2" "$1"; }
+          dl "https://github.com/FongMi/Release/releases/download/5.9.9/leanback-arm64_v8a.apk" /tmp/nat/app-arm64.apk
+          dl "https://github.com/FongMi/Release/releases/download/5.9.9/leanback-armeabi_v7a.apk" /tmp/nat/app-v7a.apk
+          dl "https://github.com/FongMi/Release/releases/download/module/runtime-mpv-1.2.2-arm64-v8a.apk" /tmp/nat/mpv-arm64.apk
+          dl "https://github.com/FongMi/Release/releases/download/module/runtime-mpv-1.2.2-armeabi-v7a.apk" /tmp/nat/mpv-v7a.apk
+          python3 - <<'PY'
+          import os, zipfile
+          ABIS = ["arm64-v8a", "armeabi-v7a"]
+          app_apk = {"arm64-v8a": "/tmp/nat/app-arm64.apk", "armeabi-v7a": "/tmp/nat/app-v7a.apk"}
+          mpv_apk = {"arm64-v8a": "/tmp/nat/mpv-arm64.apk", "armeabi-v7a": "/tmp/nat/mpv-v7a.apk"}
+          FF = ["libffmpeg.so", "libffmpegJNI.so", "libffmpegDoviJNI.so", "libffmpegMotionJNI.so"]
+          MPV = ["libmpv.so", "libplayer.so"]
+
+          def read_entry(apk, name):
+              with zipfile.ZipFile(apk) as z:
+                  return z.read(name)
+
+          def rewrite(aar, payload):
+              tmp = aar + ".tmp"
+              with zipfile.ZipFile(aar) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+                  for item in zin.infolist():
+                      if item.filename.startswith("jni/"):
+                          continue
+                      zout.writestr(item, zin.read(item.filename))
+                  for name, data in sorted(payload.items()):
+                      zout.writestr(name, data)
+              os.replace(tmp, aar)
+
+          payload_ff, payload_mpv = {}, {}
+          for abi in ABIS:
+              for n in FF:
+                  try:
+                      payload_ff[f"jni/{abi}/{n}"] = read_entry(app_apk[abi], f"lib/{abi}/{n}")
+                  except KeyError:
+                      print("skip missing", abi, n)
+              for n in MPV:
+                  payload_mpv[f"jni/{abi}/{n}"] = read_entry(mpv_apk[abi], f"lib/{abi}/{n}")
+              payload_mpv[f"jni/{abi}/libc++_shared.so"] = read_entry(app_apk[abi], f"lib/{abi}/libc++_shared.so")
+          for aar_name, payload in [("lib-decoder-ffmpeg-release.aar", payload_ff), ("lib-mpvplayer-release.aar", payload_mpv)]:
+              aar = os.path.join("app/libs", aar_name)
+              rewrite(aar, payload)
+              print(aar_name, "native entries:", len(payload), sorted(payload))
+          PY
+
       - name: Cache libass AAR
         id: libass-cache
         uses: actions/cache@v4
