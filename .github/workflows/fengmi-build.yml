@@ -181,14 +181,27 @@ jobs:
           bash mod/fengmi/apply.sh "$GITHUB_WORKSPACE"
           grep -n 'applicationId' app/build.gradle
 
-      - name: Build release APKs
+      - name: Build release APK (leanback)
         shell: bash
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :app:assembleLeanbackRelease :app:assembleMobileRelease \
-            --no-daemon --stacktrace
-          find app/build/outputs/apk -type f -name '*.apk' -printf '%p %s bytes\n'
+          free -h || true
+          df -h . || true
+          time timeout 1500 ./gradlew :app:assembleLeanbackRelease \
+            --no-daemon --stacktrace --console=plain
+          find app/build/outputs/apk/leanback -type f -name '*.apk' -printf '%p %s bytes\n'
+
+      - name: Build release APK (mobile)
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          free -h || true
+          df -h . || true
+          time timeout 1500 ./gradlew :app:assembleMobileRelease \
+            --no-daemon --stacktrace --console=plain
+          find app/build/outputs/apk/mobile -type f -name '*.apk' -printf '%p %s bytes\n'
 
       - name: Publish APKs as GitHub release
         if: success()
