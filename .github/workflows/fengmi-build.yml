@@ -88,11 +88,13 @@ jobs:
           echo "Media3 AARs copied per move.txt: ${COUNT}"
           test "$COUNT" -ge 15 || { echo "ERROR: too few AARs"; exit 1; }
           python3 - <<'PY'
-          import zipfile
-          for aar in ["app/libs/lib-decoder-ffmpeg-release.aar", "app/libs/lib-mpvplayer-release.aar"]:
-              with zipfile.ZipFile(aar) as z:
+          import os, zipfile
+          ws = os.environ["GITHUB_WORKSPACE"]
+          for name in ["lib-decoder-ffmpeg-release.aar", "lib-mpvplayer-release.aar"]:
+              path = os.path.join(ws, "app", "libs", name)
+              with zipfile.ZipFile(path) as z:
                   so = [n for n in z.namelist() if n.startswith("jni/") and n.endswith(".so")]
-              print(aar, "native entries:", len(so))
+              print(name, "native entries:", len(so))
           PY
 
       - name: Prepare signing config
