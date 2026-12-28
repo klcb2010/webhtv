@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fengmi_webdav_title">WebDAV Sync</string>
+    <string name="fengmi_webdav_url_hint">WebDAV URL (e.g. https://dav.jianguoyun.com/dav/)</string>
+    <string name="fengmi_webdav_user_hint">Account</string>
+    <string name="fengmi_webdav_pass_hint">Password / app password</string>
+    <string name="fengmi_webdav_path_hint">Folder (optional)</string>
+    <string name="fengmi_webdav_mod_config">Config sources</string>
+    <string name="fengmi_webdav_mod_history">History</string>
+    <string name="fengmi_webdav_mod_keep">Favorites</string>
+    <string name="fengmi_webdav_mod_settings">Settings</string>
+    <string name="fengmi_webdav_sync">Sync</string>
+    <string name="fengmi_webdav_close">Close</string>
+    <string name="fengmi_webdav_syncing">Syncing…</string>
+    <string name="fengmi_webdav_need_url">Enter a WebDAV URL first</string>
+    <string name="fengmi_webdav_last_sync">Last sync: %1$s</string>
+</resources>

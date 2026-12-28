@@ -1,0 +1,158 @@
+name: FengMi 5.8.9 Build (fengmi)
+
+# fengmi = FongMi/TV 5.8.9 source + mod/fengmi injection.
+#   Stage A: compile FongMi-compatible Media3 AARs from source (Diaojiangjun/media)
+#   Stage B: full FongMi/TV 5.8.9 source (pinned 5bf18d6ae8b0) + those 20 AARs
+#   Stage C: apply mod/fengmi (rebrand -> com.fongmi.android.test / 蜂蜜测试,
+#            WebDAV sync entry, runtime-module signer skip)
+#   Stage D: 4 release APKs (leanback/mobile x arm64-v8a/armeabi-v7a)
+#   Stage E: publish Release "fengmi-5.8.9-YYYYMMDD-HHMM"
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fengmi
+    paths:
+      - .github/workflows/fengmi-build.yml
+      - mod/fengmi/**
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fengmi-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build FengMi 5.8.9 + fengmi mod
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout fengmi mod branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android build packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Checkout FongMi/TV 5.8.9 source (pinned)
+        shell: bash
+        run: |
+          set -euo pipefail
+          TV_SHA="5bf18d6ae8b0ccd9b753ef98f932838de2eb7254"
+          mkdir -p /tmp/tv
+          curl -fsSL "https://codeload.github.com/FongMi/TV/tar.gz/${TV_SHA}" | tar -xz -C /tmp/tv --strip-components=1
+          rsync -a --exclude '.github/workflows/fengmi-build.yml' /tmp/tv/ "$GITHUB_WORKSPACE"/
+          echo "FongMi/TV source: ${TV_SHA}"
+          grep -E "versionCode|versionName|applicationId" app/build.gradle | head -5
+
+      - name: Build Media3 AARs from source (Diaojiangjun/media)
+        shell: bash
+        run: |
+          set -euo pipefail
+          MEDIA_SHA="0f26ad47b3eac3f5e57d3720c5506905610bcbae"
+          mkdir -p /tmp/media
+          curl -fsSL "https://codeload.github.com/Diaojiangjun/media/tar.gz/${MEDIA_SHA}" | tar -xz -C /tmp/media --strip-components=1
+          cd /tmp/media
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          chmod +x gradlew
+          OK=0
+          for attempt in 1 2 3; do
+            echo "=== media3 assembleRelease attempt ${attempt} ==="
+            if ./gradlew assembleRelease --no-daemon --stacktrace; then OK=1; break; fi
+            sleep 20
+          done
+          test "$OK" = "1" || { echo "ERROR: media3 assembleRelease failed"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/app/libs"
+          COUNT=0
+          while IFS= read -r aar; do
+            [ -n "$aar" ] || continue
+            f="$(find . -type f -name "$aar" -print -quit)"
+            test -n "$f" || { echo "ERROR: missing built AAR ${aar}"; exit 1; }
+            cp "$f" "$GITHUB_WORKSPACE/app/libs/${aar}"
+            COUNT=$((COUNT + 1))
+          done < <(grep -vE '^[[:space:]]*(#|$)' move.txt)
+          echo "Media3 AARs copied per move.txt: ${COUNT}"
+          test "$COUNT" -ge 15 || { echo "ERROR: too few AARs"; exit 1; }
+          python3 - <<'PY'
+          import zipfile
+          for aar in ["app/libs/lib-decoder-ffmpeg-release.aar", "app/libs/lib-mpvplayer-release.aar"]:
+              with zipfile.ZipFile(aar) as z:
+                  so = [n for n in z.namelist() if n.startswith("jni/") and n.endswith(".so")]
+              print(aar, "native entries:", len(so))
+          PY
+
+      - name: Prepare signing config
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p app/signing
+          if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${STORE_PASS:-}" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > app/signing/release.jks
+            printf 'storeFile=%s\nkeyAlias=%s\nstorePassword=%s\n' \
+              "$GITHUB_WORKSPACE/app/signing/release.jks" "$KEY_ALIAS" "$STORE_PASS" > local.properties
+            echo "using repository release keystore"
+          else
+            keytool -genkeypair -keystore app/signing/release.jks -alias fengmi \
+              -storepass fengmi123 -keypass fengmi123 -dname "CN=fengmi" \
+              -keyalg RSA -keysize 2048 -validity 10000
+            printf 'storeFile=%s\nkeyAlias=fengmi\nstorePassword=fengmi123\n' \
+              "$GITHUB_WORKSPACE/app/signing/release.jks" > local.properties
+            echo "using generated throwaway keystore"
+          fi
+
+      - name: Apply fengmi mod
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash mod/fengmi/apply.sh "$GITHUB_WORKSPACE"
+          grep -n 'applicationId' app/build.gradle
+
+      - name: Build release APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew :app:assembleLeanbackRelease :app:assembleMobileRelease \
+            --no-daemon --stacktrace
+          find app/build/outputs/apk -type f -name '*.apk' -printf '%p %s bytes\n'
+
+      - name: Publish APKs as GitHub release
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          STAMP="$(TZ=Asia/Shanghai date +%Y%m%d-%H%M)"
+          TAG="fengmi-5.8.9-${STAMP}"
+          echo "$TAG" > release-tag.txt
+          mkdir -p dist
+          for f in app/build/outputs/apk/leanback/release/*.apk app/build/outputs/apk/mobile/release/*.apk; do
+            [ -f "$f" ] || continue
+            cp "$f" "dist/fengmi-$(basename "$f")"
+          done
+          ls -la dist
+          test -n "$(ls dist/*.apk 2>/dev/null)" || { echo "ERROR: no APK produced"; exit 1; }
+          sha256sum dist/*.apk > dist/SHA256SUMS.txt
+          gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \
+            --title "蜂蜜测试 ${TAG}" \
+            --notes "FongMi/TV 5.8.9 (5bf18d6ae8b0) + fengmi mod：包名 com.fongmi.android.test / 应用名 蜂蜜测试 / WebDAV 同步 / runtime 模块签名跳过；Media3 AAR 由 Diaojiangjun/media 源码编译。" \
+            --latest
