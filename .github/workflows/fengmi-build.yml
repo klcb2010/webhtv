@@ -68,23 +68,23 @@ jobs:
         uses: actions/cache@v4
         with:
           path: media3_aars
-          key: fengmi-media3-aars-v2-9dae39e9689ee305c83f94bd11cf3bcecb9d6171-fongmimedia
+          key: fengmi-media3-aars-v1-0f26ad47b3eac3f5e57d3720c5506905610bcbae
 
-      - name: Build Media3 AARs from source (FongMi/media, ffmpeg-shared)
+      - name: Build Media3 AARs from source (Diaojiangjun/media)
         if: steps.media-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
-          MEDIA_SHA="9dae39e9689ee305c83f94bd11cf3bcecb9d6171"
+          MEDIA_SHA="0f26ad47b3eac3f5e57d3720c5506905610bcbae"
           mkdir -p /tmp/media
-          curl -fsSL "https://codeload.github.com/FongMi/media/tar.gz/${MEDIA_SHA}" | tar -xz -C /tmp/media --strip-components=1
+          curl -fsSL "https://codeload.github.com/Diaojiangjun/media/tar.gz/${MEDIA_SHA}" | tar -xz -C /tmp/media --strip-components=1
           cd /tmp/media
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           chmod +x gradlew
           OK=0
           for attempt in 1 2 3; do
             echo "=== media3 assembleRelease attempt ${attempt} ==="
-            if ./gradlew assembleRelease -x :lib-exoplayer-libass:assembleRelease -x :lib-exoplayer-libass:validateLibassSources --no-daemon --stacktrace; then OK=1; break; fi
+            if ./gradlew assembleRelease --no-daemon --stacktrace; then OK=1; break; fi
             sleep 20
           done
           test "$OK" = "1" || { echo "ERROR: media3 assembleRelease failed"; exit 1; }
@@ -120,7 +120,7 @@ jobs:
           cp -f media3_aars/*.aar app/libs/
           ls -l app/libs | tail -30
 
-      - name: Unify MPV/FFmpeg native libs from official FongMi releases
+      - name: Swap unified libffmpeg.so from official FongMi 5.9.9
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -130,45 +130,24 @@ jobs:
           dl() { curl -fsSL --retry 3 -H "Authorization: Bearer ${GH_TOKEN}" -o "$2" "$1"; }
           dl "https://github.com/FongMi/Release/releases/download/5.9.9/leanback-arm64_v8a.apk" /tmp/nat/app-arm64.apk
           dl "https://github.com/FongMi/Release/releases/download/5.9.9/leanback-armeabi_v7a.apk" /tmp/nat/app-v7a.apk
-          dl "https://github.com/FongMi/Release/releases/download/module/runtime-mpv-1.2.2-arm64-v8a.apk" /tmp/nat/mpv-arm64.apk
-          dl "https://github.com/FongMi/Release/releases/download/module/runtime-mpv-1.2.2-armeabi-v7a.apk" /tmp/nat/mpv-v7a.apk
           python3 - <<'PY'
           import os, zipfile
-          ABIS = ["arm64-v8a", "armeabi-v7a"]
-          app_apk = {"arm64-v8a": "/tmp/nat/app-arm64.apk", "armeabi-v7a": "/tmp/nat/app-v7a.apk"}
-          mpv_apk = {"arm64-v8a": "/tmp/nat/mpv-arm64.apk", "armeabi-v7a": "/tmp/nat/mpv-v7a.apk"}
-          FF = ["libffmpeg.so", "libffmpegJNI.so", "libffmpegDoviJNI.so", "libffmpegMotionJNI.so"]
-          MPV = ["libmpv.so", "libplayer.so"]
-
-          def read_entry(apk, name):
+          apks = {"arm64-v8a": "/tmp/nat/app-arm64.apk", "armeabi-v7a": "/tmp/nat/app-v7a.apk"}
+          aar = os.path.join("app/libs", "lib-decoder-ffmpeg-release.aar")
+          payload = {}
+          for abi, apk in apks.items():
               with zipfile.ZipFile(apk) as z:
-                  return z.read(name)
-
-          def rewrite(aar, payload):
-              tmp = aar + ".tmp"
-              with zipfile.ZipFile(aar) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
-                  for item in zin.infolist():
-                      if item.filename.startswith("jni/"):
-                          continue
-                      zout.writestr(item, zin.read(item.filename))
-                  for name, data in sorted(payload.items()):
-                      zout.writestr(name, data)
-              os.replace(tmp, aar)
-
-          payload_ff, payload_mpv = {}, {}
-          for abi in ABIS:
-              for n in FF:
-                  try:
-                      payload_ff[f"jni/{abi}/{n}"] = read_entry(app_apk[abi], f"lib/{abi}/{n}")
-                  except KeyError:
-                      print("skip missing", abi, n)
-              for n in MPV:
-                  payload_mpv[f"jni/{abi}/{n}"] = read_entry(mpv_apk[abi], f"lib/{abi}/{n}")
-              payload_mpv[f"jni/{abi}/libc++_shared.so"] = read_entry(app_apk[abi], f"lib/{abi}/libc++_shared.so")
-          for aar_name, payload in [("lib-decoder-ffmpeg-release.aar", payload_ff), ("lib-mpvplayer-release.aar", payload_mpv)]:
-              aar = os.path.join("app/libs", aar_name)
-              rewrite(aar, payload)
-              print(aar_name, "native entries:", len(payload), sorted(payload))
+                  payload[f"jni/{abi}/libffmpeg.so"] = z.read(f"lib/{abi}/libffmpeg.so")
+          tmp = aar + ".tmp"
+          with zipfile.ZipFile(aar) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+              for item in zin.infolist():
+                  if item.filename in payload:
+                      continue
+                  zout.writestr(item, zin.read(item.filename))
+              for name, data in sorted(payload.items()):
+                  zout.writestr(name, data)
+                  print("swapped", name, len(data))
+          os.replace(tmp, aar)
           PY
 
       - name: Cache libass AAR
