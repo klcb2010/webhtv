@@ -193,6 +193,39 @@ jobs:
           cp -f libass_aars/lib-exoplayer-libass-release.aar app/libs/
           ls -l app/libs/lib-exoplayer-libass-release.aar
 
+      - name: Bundle runtime modules into assets (arm64-v8a)
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/fengmi_modules
+          curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" \
+            "https://api.github.com/repos/FongMi/Release/releases/tags/module" -o /tmp/fongmi-modules.json
+          python3 - <<'PY'
+          import json, os, urllib.request
+          tok = os.environ.get("GITHUB_TOKEN", "")
+          data = json.load(open("/tmp/fongmi-modules.json"))
+          assets = data.get("assets", [])
+          for mid in ["mpv", "quickjs", "thunder"]:
+              match = [a for a in assets if a["name"].startswith(f"runtime-{mid}-") and a["name"].endswith("-arm64-v8a.apk")]
+              if not match:
+                  print("WARN module asset missing:", mid)
+                  continue
+              a = match[0]
+              out = f"app/src/main/assets/fengmi_modules/{mid}-arm64-v8a.apk"
+              req = urllib.request.Request(a["browser_download_url"], headers={"Authorization": f"Bearer {tok}"})
+              with urllib.request.urlopen(req, timeout=300) as r, open(out, "wb") as f:
+                  while True:
+                      chunk = r.read(1 << 20)
+                      if not chunk: break
+                      f.write(chunk)
+              print("bundled", mid, a["name"], os.path.getsize(out))
+          bundled = sorted(os.listdir("app/src/main/assets/fengmi_modules"))
+          assert any(n.startswith("mpv-") for n in bundled), "mpv module not bundled"
+          print("bundled modules:", bundled)
+          PY
+
       - name: Prepare signing config
         shell: bash
         env:
