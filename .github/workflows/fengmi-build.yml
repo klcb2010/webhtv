@@ -68,16 +68,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: media3_aars
-          key: fengmi-media3-aars-v1-0f26ad47b3eac3f5e57d3720c5506905610bcbae
+          key: fengmi-media3-aars-v2-9dae39e9689ee305c83f94bd11cf3bcecb9d6171-fongmimedia
 
-      - name: Build Media3 AARs from source (Diaojiangjun/media)
+      - name: Build Media3 AARs from source (FongMi/media, ffmpeg-shared)
         if: steps.media-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
-          MEDIA_SHA="0f26ad47b3eac3f5e57d3720c5506905610bcbae"
+          MEDIA_SHA="9dae39e9689ee305c83f94bd11cf3bcecb9d6171"
           mkdir -p /tmp/media
-          curl -fsSL "https://codeload.github.com/Diaojiangjun/media/tar.gz/${MEDIA_SHA}" | tar -xz -C /tmp/media --strip-components=1
+          curl -fsSL "https://codeload.github.com/FongMi/media/tar.gz/${MEDIA_SHA}" | tar -xz -C /tmp/media --strip-components=1
           cd /tmp/media
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           chmod +x gradlew
