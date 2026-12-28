@@ -60,6 +60,25 @@ NEW_MULTI = '''    public void searchContent(List<Site> sites, String keyword, b
         }, search::postValue);
     }'''
 
+OLD_DETAIL = '''    public void detailContent(String key, String id) {
+        execute(TaskType.RESULT, result, () -> SiteApi.detailContent(key, id));
+    }'''
+
+NEW_DETAIL = '''    public void detailContent(String key, String id) {
+        // ''' + MARKER + '''.detail
+        execute(TaskType.RESULT, result, () -> {
+            long fmT0 = System.currentTimeMillis();
+            try {
+                Result fmResult = SiteApi.detailContent(key, id);
+                ''' + STORE + '''.recordDetail(key, true, System.currentTimeMillis() - fmT0, "");
+                return fmResult;
+            } catch (Exception fmError) {
+                ''' + STORE + '''.recordDetail(key, false, System.currentTimeMillis() - fmT0, fmError.getMessage());
+                throw fmError;
+            }
+        });
+    }'''
+
 OLD_SITES = "        mSites = VodConfig.get().getSites().stream().filter(Site::isSearchable).toList();"
 NEW_SITES = (
     "        mSites = new java.util.ArrayList<>(VodConfig.get().getSites().stream().filter(Site::isSearchable).toList());\n"
@@ -124,7 +143,7 @@ def patch_file(path: Path, pairs: list[tuple[str, str]]) -> bool:
     return changed
 
 def main() -> None:
-    patch_file(SVM, [(OLD_SINGLE, NEW_SINGLE), (OLD_MULTI, NEW_MULTI)])
+    patch_file(SVM, [(OLD_DETAIL, NEW_DETAIL), (OLD_SINGLE, NEW_SINGLE), (OLD_MULTI, NEW_MULTI)])
     patch_file(COL_M, [(OLD_SITES, NEW_SITES)])
     patch_file(COL_T, [(OLD_SITES, NEW_SITES)])
     patch_file(LA_M, [(DOT_ANCHOR_M, DOT_VIEW + DOT_ANCHOR_M)])
