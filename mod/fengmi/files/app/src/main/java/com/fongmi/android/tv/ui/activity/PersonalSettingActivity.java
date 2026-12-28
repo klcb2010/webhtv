@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -46,13 +45,10 @@ public class PersonalSettingActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(24), dp(24), dp(24), dp(24));
 
-        ViewCompat.setOnApplyWindowInsetsListener(scroll, new androidx.core.view.OnApplyWindowInsetsListener() {
-            @Override
-            public android.view.WindowInsets onApplyWindowInsets(View v, WindowInsetsCompat insets) {
-                int top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
-                v.setPadding(0, top, 0, 0);
-                return insets;
-            }
+        ViewCompat.setOnApplyWindowInsetsListener(scroll, (v, insets) -> {
+            int top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
+            v.setPadding(0, top, 0, 0);
+            return insets;
         });
 
         TextView title = new TextView(this);
