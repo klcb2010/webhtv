@@ -99,9 +99,8 @@ def main() -> None:
         removed = rewrite_aar(aar, prefixes)
         print(f"[fengmi] {aar_name}: removed {removed} stub classes ({prefixes[0]})")
         if removed == 0:
-            raise SystemExit(
-                f"[fengmi] FATAL: nothing removed from {aar_name}; upstream AAR layout changed"
-            )
+            # FongMi/media 的 AAR 本身不含 stub（只有 Diaojiangjun/media 才带），属正常
+            print(f"[fengmi] {aar_name}: no stub classes present, nothing to strip")
 
     append_keep_rules()
     print("[fengmi] libass hook done")
