@@ -60,10 +60,10 @@ public final class PersonalSettings {
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(context, 8), dp(context, 8), dp(context, 8), dp(context, 8));
+            row.setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8));
 
             GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(context, 12));
+            bg.setCornerRadius(dp(context, 4));
             bg.setColor(Color.parseColor("#66000000"));
             row.setBackground(bg);
 

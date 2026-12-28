@@ -89,8 +89,7 @@ MANIFEST_ANCHOR = '''        <activity
 MANIFEST_ACTIVITY = '''        <activity
             android:name=".ui.activity.PersonalSettingActivity"
             android:exported="false"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden"
-            android:theme="@style/FengmiPersonalTheme" />
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden" />
 
 '''
 
