@@ -67,32 +67,70 @@ NEW_SITES = (
     "        " + STORE + ".sortSites(mSites);"
 )
 
+# ---- site dialog SiteAdapter (mobile/leanback): health dot + optional dialog sort ----
+AD_M = ROOT / "app/src/mobile/java/com/fongmi/android/tv/ui/adapter/SiteAdapter.java"
+AD_T = ROOT / "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/SiteAdapter.java"
+LA_M = ROOT / "app/src/mobile/res/layout/adapter_site.xml"
+LA_T = ROOT / "app/src/leanback/res/layout/adapter_site.xml"
+
+DOT_VIEW = '''    <View
+        android:id="@+id/health"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/shape_health_dot" />
+
+'''
+DOT_ANCHOR_M = '''    <com.google.android.material.button.MaterialButton
+        android:id="@+id/text"'''
+DOT_ANCHOR_T = '''    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/text"'''
+
+BIND_OLD = "        Site item = mItems.get(position);\n"
+BIND_NEW = (
+    BIND_OLD
+    + "        // " + MARKER + ".dot\n"
+    + "        try { holder.binding.health.getBackground().setTint(" + STORE + ".getColor(item)); } catch (Throwable ignored) {}\n"
+)
+ADDALL_OLD = '''    private void addAll() {
+        for (Site site : VodConfig.get().getSites()) if (!site.isHide()) mItems.add(site);
+    }'''
+ADDALL_NEW = '''    private void addAll() {
+        for (Site site : VodConfig.get().getSites()) if (!site.isHide()) mItems.add(site);
+        // ''' + MARKER + '''.dialog
+        if (com.github.catvod.utils.Prefers.getBoolean("site_health_dialog_sort", true)) ''' + STORE + '''.sortSites(mItems);
+    }'''
+
 
 def patch_file(path: Path, pairs: list[tuple[str, str]]) -> bool:
     if not path.is_file():
         raise SystemExit(f"[fengmi] FATAL: missing {path}")
     t = path.read_text(encoding="utf-8")
-    if MARKER in t and all(new in t for _, new in pairs):
-        print(f"[fengmi] site health already patched: {path.name}")
-        return False
+    changed = False
     for old, new in pairs:
+        if new in t:
+            continue
         if old not in t:
-            # fallback: maybe already replaced
-            if new in t:
-                continue
             raise SystemExit(f"[fengmi] FATAL: anchor not found in {path.name}: {old.splitlines()[0][:60]}")
         if t.count(old) != 1:
             raise SystemExit(f"[fengmi] FATAL: anchor not unique in {path.name}: {old.splitlines()[0][:60]}")
         t = t.replace(old, new, 1)
-    path.write_text(t, encoding="utf-8")
-    print(f"[fengmi] site health patched: {path.name}")
-    return True
-
+        changed = True
+    if changed:
+        path.write_text(t, encoding="utf-8")
+        print(f"[fengmi] site health patched: {path.name}")
+    else:
+        print(f"[fengmi] site health already patched: {path.name}")
+    return changed
 
 def main() -> None:
     patch_file(SVM, [(OLD_SINGLE, NEW_SINGLE), (OLD_MULTI, NEW_MULTI)])
     patch_file(COL_M, [(OLD_SITES, NEW_SITES)])
     patch_file(COL_T, [(OLD_SITES, NEW_SITES)])
+    patch_file(LA_M, [(DOT_ANCHOR_M, DOT_VIEW + DOT_ANCHOR_M)])
+    patch_file(LA_T, [(DOT_ANCHOR_T, DOT_VIEW + DOT_ANCHOR_T)])
+    patch_file(AD_M, [(BIND_OLD, BIND_NEW), (ADDALL_OLD, ADDALL_NEW)])
+    patch_file(AD_T, [(BIND_OLD, BIND_NEW), (ADDALL_OLD, ADDALL_NEW)])
     print("[fengmi] site health hook done")
 
 
