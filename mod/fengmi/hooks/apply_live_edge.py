@@ -71,8 +71,8 @@ OLD_LABEL = "        mBinding.control.action.home.setText(LiveConfig.isOnly() ? 
 NEW_LABEL = '        mBinding.control.action.home.setText("直播源"); ' + MARK
 
 OVERLAY_ANCHOR = "        mBinding.video.setOnTouchListener((view, event) -> mInput.onTouchEvent(event));\n"
-OVERLAY_CALL_MOBILE = "        LiveOverlay.attach(this, mBinding.video, mBinding.player, mBinding.control.heading, mBinding.control.subtitle, mBinding.control.title); // fengmi.live.overlay\n"
-OVERLAY_CALL_TV = "        LiveOverlay.attach(this, mBinding.video, mBinding.player, null, null, null); // fengmi.live.overlay\n"
+OVERLAY_CALL_MOBILE = "        LiveOverlay.attach(this, mBinding.video, mBinding.player, mBinding.control.heading, mBinding.control.subtitle, mBinding.control.title, mBinding.control.top); // fengmi.live.overlay\n"
+OVERLAY_CALL_TV = "        LiveOverlay.attach(this, mBinding.video, mBinding.player, null, null, null, null); // fengmi.live.overlay\n"
 
 OLD_ART = "        setArtwork();\n"
 NEW_ART = '        LiveArtwork.apply(this, mBinding.player, mChannel == null ? "" : mChannel.getLogo()); ' + MARK + "\n"
