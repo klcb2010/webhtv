@@ -11,11 +11,13 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.ActivityPersonalSettingBinding;
+import com.fongmi.android.tv.fengmi.webdav.FengmiWebDavDialog;
 import com.fongmi.android.tv.setting.PersonalSettings;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.dialog.FengmiDebugLogDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiDriveCheckDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiLoginStateDialog;
+import com.fongmi.android.tv.utils.LoginStateSync;
 import com.github.catvod.utils.Prefers;
 
 /**
@@ -43,11 +45,36 @@ public class PersonalSettingActivity extends BaseActivity {
         bind(binding.siteHealthSort, binding.siteHealthSortText, PersonalSettings.SITE_HEALTH_SORT, true);
         bind(binding.dialogSort, binding.dialogSortText, PersonalSettings.SITE_HEALTH_DIALOG_SORT, true);
         bind(binding.driveCheck, binding.driveCheckText, PersonalSettings.DRIVE_CHECK, true);
-        bind(binding.debugLog, binding.debugLogText, PersonalSettings.DEBUG_LOG, true);
-        bind(binding.loginStateSync, binding.loginStateSyncText, PersonalSettings.LOGIN_STATE_SYNC, true);
+        // 调试日志：单开关，开启时弹出调试日志窗（鱼壳行为）
+        binding.debugLog.setOnClickListener(v -> {
+            boolean next = !Prefers.getBoolean(PersonalSettings.DEBUG_LOG, true);
+            Prefers.put(PersonalSettings.DEBUG_LOG, next);
+            binding.debugLogText.setText(PersonalSettings.label(next));
+            if (next) FengmiDebugLogDialog.show(this);
+        });
+        // 登录态：点击整行打开学习/管理对话框（是否参与 WebDAV 同步在对话框里控制）
+        binding.loginStateSync.setOnClickListener(v -> FengmiLoginStateDialog.show(this));
         binding.driveCheckAction.setOnClickListener(v -> FengmiDriveCheckDialog.show(this));
-        binding.debugLogAction.setOnClickListener(v -> FengmiDebugLogDialog.show(this));
-        binding.loginStateAction.setOnClickListener(v -> FengmiLoginStateDialog.show(this));
+        binding.fengmiWebdav.setOnClickListener(v -> FengmiWebDavDialog.show(this));
+        refreshState();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshState();
+    }
+
+    private void refreshState() {
+        if (binding == null) return;
+        binding.debugLogText.setText(PersonalSettings.label(Prefers.getBoolean(PersonalSettings.DEBUG_LOG, true)));
+        boolean on = Prefers.getBoolean(PersonalSettings.LOGIN_STATE_SYNC, true);
+        int learned = 0;
+        try {
+            learned = LoginStateSync.learnedCount();
+        } catch (Throwable ignored) {
+        }
+        binding.loginStateSyncText.setText(on ? ("已选 " + learned + " 条") : "已关闭");
     }
 
     private void bind(View row, TextView value, String key, boolean def) {

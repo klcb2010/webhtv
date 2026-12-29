@@ -2,6 +2,7 @@ package com.fongmi.android.tv.ui.dialog;
 
 import android.app.Activity;
 import android.view.ViewGroup;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -9,6 +10,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.utils.LoginStateSync;
 import com.fongmi.android.tv.utils.Notify;
 import com.github.catvod.utils.Task;
@@ -40,6 +42,12 @@ public final class FengmiLoginStateDialog {
         root.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(activity, 20);
         root.setPadding(pad, dp(activity, 8), pad, 0);
+
+        final CheckBox sync = new CheckBox(activity);
+        sync.setText("参与 WebDAV 同步");
+        sync.setChecked(Setting.isLoginStateSync());
+        sync.setOnCheckedChangeListener((button, checked) -> Setting.putLoginStateSync(checked));
+        root.addView(sync, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final TextView info = new TextView(activity);
         info.setTextSize(12);
