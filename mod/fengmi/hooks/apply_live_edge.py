@@ -71,7 +71,8 @@ OLD_LABEL = "        mBinding.control.action.home.setText(LiveConfig.isOnly() ? 
 NEW_LABEL = '        mBinding.control.action.home.setText("直播源"); ' + MARK
 
 OVERLAY_ANCHOR = "        mBinding.video.setOnTouchListener((view, event) -> mInput.onTouchEvent(event));\n"
-OVERLAY_CALL = "        LiveOverlay.attach(this, mBinding.video, mBinding.player); // fengmi.live.overlay\n"
+OVERLAY_CALL_MOBILE = "        LiveOverlay.attach(this, mBinding.video, mBinding.player, mBinding.control.heading); // fengmi.live.overlay\n"
+OVERLAY_CALL_TV = "        LiveOverlay.attach(this, mBinding.video, mBinding.player, null); // fengmi.live.overlay\n"
 
 OLD_ART = "        setArtwork();\n"
 NEW_ART = '        LiveArtwork.apply(this, mBinding.player, mChannel == null ? "" : mChannel.getLogo()); ' + MARK + "\n"
@@ -102,7 +103,7 @@ def patch_mobile() -> None:
 
     # 覆盖层（占位图 + 分辨率）
     if "fengmi.live.overlay" not in text and OVERLAY_ANCHOR in text:
-        text = text.replace(OVERLAY_ANCHOR, OVERLAY_ANCHOR + OVERLAY_CALL, 1)
+        text = text.replace(OVERLAY_ANCHOR, OVERLAY_ANCHOR + OVERLAY_CALL_MOBILE, 1)
 
     # 清掉上一版错误的左侧热区（LiveSourceEdge）
     text = re.sub(r"^\s*LiveSourceEdge\.attach\(.*\n", "", text, flags=re.M)
@@ -148,7 +149,7 @@ def patch_leanback() -> None:
     text = add_import(text, "import com.fongmi.android.tv.utils.LiveArtwork;", "import com.fongmi.android.tv.R;")
     text = add_import(text, "import com.fongmi.android.tv.ui.custom.LiveOverlay;", "import com.fongmi.android.tv.R;")
     if "fengmi.live.overlay" not in text and OVERLAY_ANCHOR in text:
-        text = text.replace(OVERLAY_ANCHOR, OVERLAY_ANCHOR + OVERLAY_CALL, 1)
+        text = text.replace(OVERLAY_ANCHOR, OVERLAY_ANCHOR + OVERLAY_CALL_TV, 1)
     text = re.sub(r"^\s*LiveSourceEdge\.attach\(.*\n", "", text, flags=re.M)
     text = re.sub(r"^import com\.fongmi\.android\.tv\.ui\.custom\.LiveSourceEdge;\n", "", text, flags=re.M)
     if OLD_LABEL in text:
