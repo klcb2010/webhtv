@@ -51,12 +51,12 @@ public final class FengmiLoginStateDialog {
 
         final TextView info = new TextView(activity);
         info.setTextSize(12);
-        info.setTextColor(0xFF5F6368);
+        info.setTextColor(0xFFFFFFFF);
         root.addView(info, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final TextView list = new TextView(activity);
         list.setTextSize(11);
-        list.setTextColor(FengmiDialogColors.primary(activity));
+        list.setTextColor(0xFFFFFFFF);
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(list);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 260));

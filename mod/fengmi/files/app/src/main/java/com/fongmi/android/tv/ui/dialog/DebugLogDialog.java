@@ -59,7 +59,7 @@ public final class DebugLogDialog {
 
         android.widget.TextView content = new android.widget.TextView(activity);
         content.setText(message);
-        content.setTextColor(FengmiDialogColors.secondary(activity));
+        content.setTextColor(Color.WHITE);
         content.setTextSize(14);
         content.setLineSpacing(ResUtil.dp2px(activity, 2), 1f);
         panel.addView(content);
@@ -67,7 +67,7 @@ public final class DebugLogDialog {
         for (DiagnosticCategories.Category category : DiagnosticCategories.Category.values()) {
             SwitchCompat toggle = new SwitchCompat(activity);
             toggle.setText(category.title);
-            toggle.setTextColor(Color.parseColor("#202124"));
+            toggle.setTextColor(Color.WHITE);
             toggle.setPadding(0, ResUtil.dp2px(activity, 8), 0, ResUtil.dp2px(activity, 8));
             toggle.setFocusable(true);
             toggle.setChecked(DiagnosticCategories.accepts(DebugLogStore.categories(), category));
@@ -78,7 +78,7 @@ public final class DebugLogDialog {
         android.widget.TextView captureNote = new android.widget.TextView(activity);
         captureNote.setText(CAPTURE_NOTE);
         captureNote.setTextSize(14);
-        captureNote.setTextColor(Color.parseColor("#5F6368"));
+        captureNote.setTextColor(Color.WHITE);
         captureNote.setPadding(0, ResUtil.dp2px(activity, 8), 0, 0);
         panel.addView(captureNote);
 

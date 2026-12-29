@@ -53,10 +53,10 @@ MOBILE_ACTION_ROW = """                    <!-- fengmi.play.actions -->
                             app:drawableTopCompat="@drawable/ic_action_short_display" />
 
                         <com.google.android.material.textview.MaterialTextView
-                            android:id="@+id/search"
+                            android:id="@+id/actionFullscreen"
                             style="@style/FengmiVideoAction"
-                            android:text="@string/fengmi_search"
-                            app:drawableTopCompat="@drawable/ic_action_search" />
+                            android:text="@string/fengmi_fullscreen"
+                            app:drawableTopCompat="@drawable/ic_control_fullscreen" />
 
                         <com.google.android.material.textview.MaterialTextView
                             android:id="@+id/castAction"
@@ -103,24 +103,6 @@ LB_BUTTONS = """        <!-- fengmi.play.actions -->
             android:textSize="16sp"
             app:drawableStartCompat="@drawable/ic_action_short_display" />
 
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/search"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/selector_item"
-            android:drawablePadding="6dp"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:gravity="center"
-            android:nextFocusUp="@id/actor"
-            android:nextFocusDown="@id/flag"
-            android:singleLine="true"
-            android:text="@string/fengmi_search"
-            android:textColor="@color/white"
-            android:textSize="16sp"
-            app:drawableStartCompat="@drawable/ic_action_search" />
-
 """
 
 LB_XML_ANCHOR = """        <com.google.android.material.textview.MaterialTextView
@@ -132,7 +114,7 @@ LB_XML_ANCHOR = """        <com.google.android.material.textview.MaterialTextVie
 MOBILE_BIND_ANCHOR = "        mBinding.name.setOnClickListener(view -> onName());\n"
 MOBILE_BIND = (
     "        mBinding.shortDisplay.setOnClickListener(view -> onShortDisplay()); " + MARK + "\n"
-    "        mBinding.search.setOnClickListener(view -> onName()); " + MARK + "\n"
+    "        mBinding.actionFullscreen.setOnClickListener(view -> enterFullscreen()); " + MARK + "\n"
     "        mBinding.castAction.setOnClickListener(view -> onCast()); " + MARK + "\n"
     "        mBinding.settingAction.setOnClickListener(view -> onSetting()); " + MARK + "\n"
     "        setShortDisplay(); " + MARK + "\n"
@@ -168,12 +150,12 @@ MOBILE_CONTROL_ANCHOR = (
 MOBILE_CONTROL_INSERT = (
     "        mBinding.control.cast.setVisibility(View.GONE); " + MARK + "\n"
     "        mBinding.control.setting.setVisibility(View.GONE); " + MARK + "\n"
+    "        mBinding.control.fullscreen.setVisibility(View.GONE); " + MARK + "\n"
 )
 
 LB_BIND_ANCHOR = "        mBinding.content.setOnClickListener(view -> onContent());\n"
 LB_BIND = (
     '        mBinding.shortDisplay.setOnClickListener(view -> onShortDisplay()); ' + MARK + "\n"
-    '        mBinding.search.setOnClickListener(view -> onSearch()); ' + MARK + "\n"
     '        setShortDisplay(); ' + MARK + "\n"
 )
 
@@ -196,12 +178,6 @@ LB_METHODS = """    // fengmi.play.actions
         java.util.List<com.fongmi.android.tv.bean.Episode> items = mEpisodeAdapter.getItems();
         com.fongmi.android.tv.utils.EpisodeTitleCompact.apply(items);
         mEpisodeAdapter.notifyDataSetChanged();
-    }
-
-    private void onSearch() {
-        String name = mBinding.name.getText() == null ? "" : mBinding.name.getText().toString();
-        if (android.text.TextUtils.isEmpty(name)) return;
-        mVod.search(name);
     }
 
 """

@@ -54,7 +54,7 @@ public final class FengmiDriveCheckDialog {
 
         final TextView result = new TextView(activity);
         result.setTextSize(12);
-        result.setTextColor(FengmiDialogColors.primary(activity));
+        result.setTextColor(0xFFFFFFFF);
         result.setText("支持：夸克 / UC / 百度 / 阿里 / 天翼 / 123 / 迅雷 / 115 / 移动云盘");
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(result);
