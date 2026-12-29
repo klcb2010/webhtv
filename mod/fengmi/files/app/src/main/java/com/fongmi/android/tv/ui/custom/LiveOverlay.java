@@ -20,7 +20,8 @@ import com.fongmi.android.tv.R;
 
 /**
  * fengmi: 直播画面覆盖层。
- * 1) 无画面（电台/纯音频频道，videoSize 为 0）时显示默认占位图 R.drawable.artwork（盖在 PlayerView 之上、widget/control 之下）；
+ * 1) 仅电台类频道（频道名含 广播/电台/FM）且无画面（videoSize 为 0）时显示默认占位图 R.drawable.artwork
+ *    （盖在 PlayerView 之上、widget/control 之下）；普通直播/WebView 直播（无 videoSize 但画面在别处渲染）绝不盖图；
  * 2) 有画面时把分辨率 “宽 × 高” 显示在控制栏频道名右侧：把标题栏 heading 改成横向，并把节目时间 subtitle 常驻隐藏。
  */
 public final class LiveOverlay {
@@ -30,7 +31,7 @@ public final class LiveOverlay {
     private LiveOverlay() {
     }
 
-    public static void attach(Activity activity, ViewGroup container, PlayerView playerView, ViewGroup heading, View subtitle) {
+    public static void attach(Activity activity, ViewGroup container, PlayerView playerView, ViewGroup heading, View subtitle, TextView titleView) {
         if (activity == null || container == null || playerView == null) return;
         if (container.findViewWithTag(TAG) != null) return;
 
@@ -91,10 +92,19 @@ public final class LiveOverlay {
                     }
                 } catch (Throwable ignored) {
                 }
-                if (hasVideo != lastHasVideo[0]) {
-                    lastHasVideo[0] = hasVideo;
-                    artwork.setVisibility(hasVideo ? View.GONE : View.VISIBLE);
+                boolean radio = false;
+                if (titleView != null) {
+                    CharSequence cs = titleView.getText();
+                    String name = cs == null ? "" : cs.toString();
+                    radio = name.contains("广播") || name.contains("电台") || name.contains("FM");
+                }
+                boolean showArt = !hasVideo && radio;
+                if (showArt != lastHasVideo[0]) {
+                    lastHasVideo[0] = showArt;
+                    artwork.setVisibility(showArt ? View.VISIBLE : View.GONE);
                     if (resView != null) resView.setVisibility(hasVideo ? View.VISIBLE : View.GONE);
+                } else if (resView != null && hasVideo != (resView.getVisibility() == View.VISIBLE)) {
+                    resView.setVisibility(hasVideo ? View.VISIBLE : View.GONE);
                 }
                 if (hasVideo && resView != null) {
                     String text = w + " × " + h;
