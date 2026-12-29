@@ -120,7 +120,7 @@ jobs:
           cp -f media3_aars/*.aar app/libs/
           ls -l app/libs | tail -30
 
-      - name: Swap unified libffmpeg.so from official FongMi 5.9.9
+      - name: Align FFmpeg/MPV natives with official FongMi 5.9.9
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -131,13 +131,24 @@ jobs:
           dl "https://github.com/FongMi/Release/releases/download/5.9.9/leanback-arm64_v8a.apk" /tmp/nat/app-arm64.apk
           dl "https://github.com/FongMi/Release/releases/download/5.9.9/leanback-armeabi_v7a.apk" /tmp/nat/app-v7a.apk
           python3 - <<'PY'
-          import os, zipfile
+          import io, os, zipfile
           apks = {"arm64-v8a": "/tmp/nat/app-arm64.apk", "armeabi-v7a": "/tmp/nat/app-v7a.apk"}
-          aar = os.path.join("app/libs", "lib-decoder-ffmpeg-release.aar")
-          payload = {}
+          FF = ["libffmpeg.so", "libffmpegJNI.so", "libffmpegDoviJNI.so", "libffmpegMotionJNI.so"]
+          official = {}
           for abi, apk in apks.items():
               with zipfile.ZipFile(apk) as z:
-                  payload[f"jni/{abi}/libffmpeg.so"] = z.read(f"lib/{abi}/libffmpeg.so")
+                  names = set(z.namelist())
+                  for n in FF:
+                      key = f"lib/{abi}/{n}"
+                      if key in names:
+                          official[f"jni/{abi}/{n}"] = z.read(key)
+
+          # 1) decoder_ffmpeg.aar: 只替换它原本就有的 jni 条目，避免重复 .so
+          aar = "app/libs/lib-decoder-ffmpeg-release.aar"
+          with zipfile.ZipFile(aar) as z:
+              existing = [n for n in z.namelist() if n.startswith("jni/")]
+          print("decoder_ffmpeg existing jni:", existing)
+          payload = {k: v for k, v in official.items() if k in existing}
           tmp = aar + ".tmp"
           with zipfile.ZipFile(aar) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
               for item in zin.infolist():
@@ -146,8 +157,29 @@ jobs:
                   zout.writestr(item, zin.read(item.filename))
               for name, data in sorted(payload.items()):
                   zout.writestr(name, data)
-                  print("swapped", name, len(data))
+                  print("ffmpeg swap", name, len(data))
           os.replace(tmp, aar)
+
+          # 2) mpvplayer.aar: 去掉旧 MPVLib 类，改由 mod 源码里的 MPVLib.java 提供（含 resolveCencKey）
+          aar = "app/libs/lib-mpvplayer-release.aar"
+          tmp = aar + ".tmp"
+          removed = 0
+          with zipfile.ZipFile(aar) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+              for item in zin.infolist():
+                  data = zin.read(item.filename)
+                  if item.filename == "classes.jar":
+                      buf = io.BytesIO()
+                      with zipfile.ZipFile(io.BytesIO(data)) as cj, zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as co:
+                          for ci in cj.infolist():
+                              if ci.filename.startswith("is/xyz/mpv/MPVLib"):
+                                  removed += 1
+                                  continue
+                              co.writestr(ci, cj.read(ci.filename))
+                      data = buf.getvalue()
+                  zout.writestr(item, data)
+          os.replace(tmp, aar)
+          print("mpvplayer stripped MPVLib entries:", removed)
+          assert removed > 0, "MPVLib.class not found in lib-mpvplayer classes.jar"
           PY
 
       - name: Cache libass AAR
