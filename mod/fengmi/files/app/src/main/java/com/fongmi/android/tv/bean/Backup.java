@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.bean;
 
 import android.content.SharedPreferences;
+import android.database.Cursor;
 
 import androidx.annotation.NonNull;
 
@@ -107,9 +108,9 @@ public class Backup {
         Map<Integer, Integer> cids = new HashMap<>();
         if (options.isConfig()) {
             if (force) {
-                AppDatabase.get().getSiteDao().delete();
-                AppDatabase.get().getLiveDao().delete();
-                AppDatabase.get().getConfigDao().delete();
+                exec("DELETE FROM Site");
+                exec("DELETE FROM Live");
+                exec("DELETE FROM Config");
             }
             AppDatabase.get().getSiteDao().insertOrUpdate(getSite());
             AppDatabase.get().getLiveDao().insertOrUpdate(getLive());
