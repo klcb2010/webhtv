@@ -37,7 +37,7 @@ public class DriveCheck implements Process {
             SpiderDebug.log("pan-check", "http /pan/check count=%s", request.getItems().size());
             return cors(json(Response.Status.OK, App.gson().toJson(DriveCheckService.get().check(request.getItems()))), session);
         } catch (Throwable e) {
-            SpiderDebug.log("pan-check", e);
+            SpiderDebug.log(e);
             return cors(error(Response.Status.INTERNAL_ERROR, 500, e.getMessage()), session);
         }
     }

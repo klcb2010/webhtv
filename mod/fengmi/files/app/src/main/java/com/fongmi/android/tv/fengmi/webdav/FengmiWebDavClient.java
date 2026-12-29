@@ -17,6 +17,7 @@ public final class FengmiWebDavClient {
 
     private static final MediaType XML = MediaType.get("application/xml; charset=utf-8");
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
+    private static final MediaType OCTET = MediaType.get("application/octet-stream");
     private static final String PROPFIND_BODY = "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
             + "<d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/></d:prop></d:propfind>";
 
