@@ -2,9 +2,9 @@
 """fengmi: 点播控制栏标题区两行显示（参考鱼壳 view_control_vod 的 title + size）。
 
 手机端 VideoActivity：initEvent() 里插一行
-    VodOverlay.attach(this, mBinding.control.title);
-把原标题改成无限 marquee 滚动，并在其下方追加第二行显示当前视频分辨率
-（PlayerManager.getSizeText()，如 "1920 x 1080"，title 可见时才显示）。
+    VodOverlay.attach(this, mBinding.control.heading, mBinding.control.title, mBinding.control.subtitle);
+- 第一行 title：中文剧名 + 自带英文文件名合成一行，无限 marquee 滚动；
+- 第二行 subtitle：由英文文件名改为显示当前视频分辨率（PlayerManager.getSizeText()）。
 """
 from __future__ import annotations
 
@@ -16,8 +16,11 @@ ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 MOBILE = "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java"
 
 MARK = "// fengmi.vod.size"
-ANCHOR = "        mBinding.control.title.setOnLongClickListener(view -> onChange());\n"
-CALL = "        VodOverlay.attach(this, mBinding.control.title); // fengmi.vod.size\n"
+ANCHOR = "        mBinding.control.heading.setOnLongClickListener(view -> onChange());\n"
+CALL = (
+    "        VodOverlay.attach(this, mBinding.control.heading, mBinding.control.title,"
+    " mBinding.control.subtitle); // fengmi.vod.size\n"
+)
 IMP = "import com.fongmi.android.tv.ui.custom.VodOverlay;"
 
 
@@ -41,14 +44,13 @@ def main() -> None:
         return
     text = path.read_text(encoding="utf-8")
     text = add_import(text)
-    if MARK not in text:
-        if ANCHOR in text:
-            text = text.replace(ANCHOR, ANCHOR + CALL, 1)
-            print("[fengmi] vod size: VodOverlay.attach inserted")
-        else:
-            print("[fengmi] WARN vod size: anchor not found")
-    else:
+    if MARK in text:
         print("[fengmi] vod size: already patched")
+    elif ANCHOR in text:
+        text = text.replace(ANCHOR, ANCHOR + CALL, 1)
+        print("[fengmi] vod size: VodOverlay.attach inserted")
+    else:
+        print("[fengmi] WARN vod size: anchor not found")
     path.write_text(text, encoding="utf-8")
 
 
