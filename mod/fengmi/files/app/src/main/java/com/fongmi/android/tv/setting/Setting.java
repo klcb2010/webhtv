@@ -277,4 +277,62 @@ public class Setting {
     public static String getWallDesc(String desc) {
         return getWallType() == 0 && isBuiltInWall(getWall()) ? getBuiltInWallName(getWall()) : desc;
     }
+
+    // ==== fengmi: 鱼壳特征功能开关（默认开） ====
+
+    public static boolean isDriveCheck() {
+        return Prefers.getBoolean("drive_check", true);
+    }
+
+    public static void putDriveCheck(boolean enable) {
+        Prefers.put("drive_check", enable);
+    }
+
+    public static boolean isDebugLog() {
+        return Prefers.getBoolean("debug_log", true);
+    }
+
+    public static void putDebugLog(boolean enable) {
+        Prefers.put("debug_log", enable);
+    }
+
+    public static boolean isLoginStateSync() {
+        return Prefers.getBoolean("login_state_sync", true);
+    }
+
+    public static void putLoginStateSync(boolean enable) {
+        Prefers.put("login_state_sync", enable);
+    }
+
+    public static String getLoginStatePaths() {
+        return Prefers.getString("login_state_paths");
+    }
+
+    public static void putLoginStatePaths(String paths) {
+        Prefers.put("login_state_paths", paths);
+    }
+
+    public static String getLoginStatePendingPaths() {
+        return Prefers.getString("login_state_pending_paths");
+    }
+
+    public static void putLoginStatePendingPaths(String paths) {
+        Prefers.put("login_state_pending_paths", paths);
+    }
+
+    public static String getLoginStateSnapshot() {
+        return Prefers.getString("login_state_snapshot");
+    }
+
+    public static void putLoginStateSnapshot(String snapshot) {
+        Prefers.put("login_state_snapshot", snapshot);
+    }
+
+    public static String getLoginStateFindings() {
+        return Prefers.getString("login_state_findings");
+    }
+
+    public static void putLoginStateFindings(String findings) {
+        Prefers.put("login_state_findings", findings);
+    }
 }

@@ -13,6 +13,9 @@ import androidx.viewbinding.ViewBinding;
 import com.fongmi.android.tv.databinding.ActivityPersonalSettingBinding;
 import com.fongmi.android.tv.setting.PersonalSettings;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.dialog.FengmiDebugLogDialog;
+import com.fongmi.android.tv.ui.dialog.FengmiDriveCheckDialog;
+import com.fongmi.android.tv.ui.dialog.FengmiLoginStateDialog;
 import com.github.catvod.utils.Prefers;
 
 /**
@@ -39,6 +42,12 @@ public class PersonalSettingActivity extends BaseActivity {
         });
         bind(binding.siteHealthSort, binding.siteHealthSortText, PersonalSettings.SITE_HEALTH_SORT, true);
         bind(binding.dialogSort, binding.dialogSortText, PersonalSettings.SITE_HEALTH_DIALOG_SORT, true);
+        bind(binding.driveCheck, binding.driveCheckText, PersonalSettings.DRIVE_CHECK, true);
+        bind(binding.debugLog, binding.debugLogText, PersonalSettings.DEBUG_LOG, true);
+        bind(binding.loginStateSync, binding.loginStateSyncText, PersonalSettings.LOGIN_STATE_SYNC, true);
+        binding.driveCheckAction.setOnClickListener(v -> FengmiDriveCheckDialog.show(this));
+        binding.debugLogAction.setOnClickListener(v -> FengmiDebugLogDialog.show(this));
+        binding.loginStateAction.setOnClickListener(v -> FengmiLoginStateDialog.show(this));
     }
 
     private void bind(View row, TextView value, String key, boolean def) {

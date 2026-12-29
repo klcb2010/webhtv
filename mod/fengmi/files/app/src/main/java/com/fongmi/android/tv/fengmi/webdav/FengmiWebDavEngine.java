@@ -78,6 +78,13 @@ public final class FengmiWebDavEngine {
         String upload = FengmiSyncBundle.encode(merged);
         if (!client.put(file, upload)) throw new IllegalStateException("上传同步文件失败：" + client.last());
 
+        if (FengmiWebDavPrefs.modules().contains(FengmiWebDavPrefs.MOD_LOGIN)) {
+            try {
+                FengmiLoginStateWebDav.sync(client);
+            } catch (Throwable ignored) {
+            }
+        }
+
         long now = System.currentTimeMillis();
         FengmiWebDavPrefs.setLastSync(now);
         App.post(FengmiWebDavEngine::reload);

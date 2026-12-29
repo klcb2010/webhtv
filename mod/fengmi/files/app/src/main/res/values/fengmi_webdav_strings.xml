@@ -9,6 +9,7 @@
     <string name="fengmi_webdav_mod_history">History</string>
     <string name="fengmi_webdav_mod_keep">Favorites</string>
     <string name="fengmi_webdav_mod_settings">Settings</string>
+    <string name="fengmi_webdav_mod_login">Login state</string>
     <string name="fengmi_webdav_sync">Sync</string>
     <string name="fengmi_webdav_close">Close</string>
     <string name="fengmi_webdav_syncing">Syncing…</string>

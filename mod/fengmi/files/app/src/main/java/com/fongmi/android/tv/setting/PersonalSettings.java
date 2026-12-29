@@ -10,6 +10,9 @@ public final class PersonalSettings {
 
     public static final String SITE_HEALTH_SORT = "site_health_sort";
     public static final String SITE_HEALTH_DIALOG_SORT = "site_health_dialog_sort";
+    public static final String DRIVE_CHECK = "drive_check";
+    public static final String DEBUG_LOG = "debug_log";
+    public static final String LOGIN_STATE_SYNC = "login_state_sync";
 
     private PersonalSettings() {
     }

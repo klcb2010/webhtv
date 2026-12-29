@@ -71,6 +71,7 @@ public final class FengmiWebDavDialog {
         final CheckBox history = check(activity, R.string.fengmi_webdav_mod_history, current.contains(FengmiWebDavPrefs.MOD_HISTORY));
         final CheckBox keep = check(activity, R.string.fengmi_webdav_mod_keep, current.contains(FengmiWebDavPrefs.MOD_KEEP));
         final CheckBox settings = check(activity, R.string.fengmi_webdav_mod_settings, current.contains(FengmiWebDavPrefs.MOD_SETTINGS));
+        final CheckBox login = check(activity, R.string.fengmi_webdav_mod_login, current.contains(FengmiWebDavPrefs.MOD_LOGIN));
 
         final TextView status = new TextView(activity);
         status.setPadding(0, dp(activity, 8), 0, 0);
@@ -82,7 +83,7 @@ public final class FengmiWebDavDialog {
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        for (View view : new View[]{url, user, pass, path, config, history, keep, settings, status}) {
+        for (View view : new View[]{url, user, pass, path, config, history, keep, settings, login, status}) {
             root.addView(view, params);
         }
 
@@ -103,6 +104,7 @@ public final class FengmiWebDavDialog {
             if (history.isChecked()) modules.add(FengmiWebDavPrefs.MOD_HISTORY);
             if (keep.isChecked()) modules.add(FengmiWebDavPrefs.MOD_KEEP);
             if (settings.isChecked()) modules.add(FengmiWebDavPrefs.MOD_SETTINGS);
+            if (login.isChecked()) modules.add(FengmiWebDavPrefs.MOD_LOGIN);
             FengmiWebDavPrefs.setModules(modules);
             if (FengmiWebDavPrefs.url().isEmpty()) {
                 status.setText(R.string.fengmi_webdav_need_url);

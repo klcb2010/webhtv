@@ -23,8 +23,9 @@ public final class FengmiWebDavPrefs {
     public static final String MOD_HISTORY = "history";
     public static final String MOD_KEEP = "keep";
     public static final String MOD_SETTINGS = "settings";
+    public static final String MOD_LOGIN = "login";
 
-    private static final String DEFAULT_MODULES = MOD_CONFIG + "," + MOD_HISTORY + "," + MOD_KEEP + "," + MOD_SETTINGS;
+    private static final String DEFAULT_MODULES = MOD_CONFIG + "," + MOD_HISTORY + "," + MOD_KEEP + "," + MOD_SETTINGS + "," + MOD_LOGIN;
 
     private FengmiWebDavPrefs() {
     }

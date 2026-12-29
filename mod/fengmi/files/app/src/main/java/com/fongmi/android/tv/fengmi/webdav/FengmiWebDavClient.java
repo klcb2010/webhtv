@@ -139,6 +139,41 @@ public final class FengmiWebDavClient {
         return true;
     }
 
+    /** Read a binary file; null when it does not exist. */
+    public byte[] getBytes(String path) throws Exception {
+        Request request = req(path).get().build();
+        try (Response response = client.newCall(request).execute()) {
+            if (response.code() == 404) return null;
+            if (!response.isSuccessful()) {
+                last = "GET " + path + " " + describe(response);
+                throw new IllegalStateException(last);
+            }
+            ResponseBody body = response.body();
+            return body == null ? new byte[0] : body.bytes();
+        }
+    }
+
+    /** Upload a binary file (PUT) and verify the length written. */
+    public boolean putBytes(String path, byte[] data) throws Exception {
+        if (data == null) data = new byte[0];
+        Request request = req(path).put(RequestBody.create(data, OCTET)).build();
+        try (Response response = client.newCall(request).execute()) {
+            last = "PUT " + path + " " + describe(response);
+            if (!response.isSuccessful()) {
+                if (response.code() == 409 || response.code() == 404) {
+                    if (!ensureParents(path)) return false;
+                    try (Response retry = client.newCall(request).execute()) {
+                        last = "PUT(retry) " + path + " " + describe(retry);
+                        if (!retry.isSuccessful()) return false;
+                    }
+                } else {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private boolean ensureParents(String path) {
         String[] parts = path.split("/");
         StringBuilder current = new StringBuilder();

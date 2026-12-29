@@ -9,6 +9,7 @@
     <string name="fengmi_webdav_mod_history">觀看記錄</string>
     <string name="fengmi_webdav_mod_keep">收藏</string>
     <string name="fengmi_webdav_mod_settings">設定</string>
+    <string name="fengmi_webdav_mod_login">登錄態</string>
     <string name="fengmi_webdav_sync">同步</string>
     <string name="fengmi_webdav_close">關閉</string>
     <string name="fengmi_webdav_syncing">正在同步…</string>
