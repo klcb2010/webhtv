@@ -2,7 +2,7 @@
 """fengmi: 在 5.8.9 Nano.addProcess() 注册额外 HTTP 进程（对应鱼壳 server/process）。
 
 - DriveCheck（POST /pan/check 网盘链接检测）
-- FengmiDebugLogs（GET /debug/logs 调试日志，本机/局域网查看）
+- DebugLogs（鱼壳 diagnostics 调试日志服务：/debug/logs 页面、/debug/stream、/debug/diag/* 等）
 """
 from __future__ import annotations
 
@@ -16,11 +16,11 @@ MARK = "// fengmi.services"
 ANCHOR = "        process.add(new Action());\n"
 CALLS = (
     "        process.add(new DriveCheck()); // fengmi.services\n"
-    "        process.add(new FengmiDebugLogs()); // fengmi.services\n"
+    "        process.add(new DebugLogs()); // fengmi.services\n"
 )
 IMPORTS = (
     "import com.fongmi.android.tv.server.process.DriveCheck;",
-    "import com.fongmi.android.tv.server.process.FengmiDebugLogs;",
+    "import com.fongmi.android.tv.server.process.DebugLogs;",
 )
 IMPORT_ANCHOR = "import com.fongmi.android.tv.server.process.Action;"
 
@@ -41,7 +41,7 @@ def main() -> None:
     if MARK not in text:
         if ANCHOR in text:
             text = text.replace(ANCHOR, ANCHOR + CALLS, 1)
-            print("[fengmi] services: Nano addProcess patched (DriveCheck + FengmiDebugLogs)")
+            print("[fengmi] services: Nano addProcess patched (DriveCheck + DebugLogs)")
         else:
             print("[fengmi] WARN services: addProcess anchor not found")
     else:

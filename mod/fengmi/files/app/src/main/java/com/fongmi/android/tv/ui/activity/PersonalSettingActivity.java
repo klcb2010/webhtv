@@ -13,8 +13,9 @@ import androidx.viewbinding.ViewBinding;
 import com.fongmi.android.tv.databinding.ActivityPersonalSettingBinding;
 import com.fongmi.android.tv.fengmi.webdav.FengmiWebDavDialog;
 import com.fongmi.android.tv.setting.PersonalSettings;
+import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
-import com.fongmi.android.tv.ui.dialog.FengmiDebugLogDialog;
+import com.fongmi.android.tv.ui.dialog.DebugLogDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiDriveCheckDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiLoginStateDialog;
 import com.fongmi.android.tv.utils.LoginStateSync;
@@ -47,10 +48,10 @@ public class PersonalSettingActivity extends BaseActivity {
         bind(binding.driveCheck, binding.driveCheckText, PersonalSettings.DRIVE_CHECK, true);
         // 调试日志：单开关，开启时弹出调试日志窗（鱼壳行为）
         binding.debugLog.setOnClickListener(v -> {
-            boolean next = !Prefers.getBoolean(PersonalSettings.DEBUG_LOG, true);
-            Prefers.put(PersonalSettings.DEBUG_LOG, next);
+            boolean next = !Setting.isDebugLog();
+            Setting.putDebugLog(next);
             binding.debugLogText.setText(PersonalSettings.label(next));
-            if (next) FengmiDebugLogDialog.show(this);
+            if (next) DebugLogDialog.show(this);
         });
         // 登录态：点击整行打开学习/管理对话框（是否参与 WebDAV 同步在对话框里控制）
         binding.loginStateSync.setOnClickListener(v -> FengmiLoginStateDialog.show(this));
@@ -67,7 +68,7 @@ public class PersonalSettingActivity extends BaseActivity {
 
     private void refreshState() {
         if (binding == null) return;
-        binding.debugLogText.setText(PersonalSettings.label(Prefers.getBoolean(PersonalSettings.DEBUG_LOG, true)));
+        binding.debugLogText.setText(PersonalSettings.label(Setting.isDebugLog()));
         boolean on = Prefers.getBoolean(PersonalSettings.LOGIN_STATE_SYNC, true);
         int learned = 0;
         try {

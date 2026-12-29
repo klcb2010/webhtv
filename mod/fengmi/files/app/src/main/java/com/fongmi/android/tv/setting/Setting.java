@@ -2,6 +2,14 @@ package com.fongmi.android.tv.setting;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.utils.ResUtil;
+import android.content.pm.ApplicationInfo;
+import android.os.Build;
+
+import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.BuildConfig;
+import com.github.catvod.crawler.DebugLogStore;
+import com.github.catvod.crawler.SpiderDebug;
+import com.github.catvod.crawler.diagnostics.DiagnosticEvent;
 import com.github.catvod.utils.Prefers;
 
 public class Setting {
@@ -289,11 +297,39 @@ public class Setting {
     }
 
     public static boolean isDebugLog() {
-        return Prefers.getBoolean("debug_log", true);
+        return DebugLogStore.isEnabled();
     }
 
     public static void putDebugLog(boolean enable) {
-        Prefers.put("debug_log", enable);
+        DebugLogStore.setEnabled(enable);
+        if (enable) logDebugEnvironment("enable");
+    }
+
+    /** fengmi: fish 调试日志环境事件（精简版，去掉 BuildConfig 鱼壳专有字段）。 */
+    public static void logDebugEnvironment(String reason) {
+        try {
+            ApplicationInfo info = App.get().getApplicationInfo();
+            boolean hardwareAccelerated = (info.flags & ApplicationInfo.FLAG_HARDWARE_ACCELERATED) != 0;
+            DebugLogStore.event(new DiagnosticEvent("env.device", "none", "process", 0, 0)
+                    .observed("reason", reason)
+                    .observed("appVersion", BuildConfig.VERSION_NAME)
+                    .observed("versionCode", BuildConfig.VERSION_CODE)
+                    .observed("abi", Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "")
+                    .observed("process64Bit", android.os.Process.is64Bit())
+                    .observed("android", Build.VERSION.RELEASE)
+                    .observed("api", Build.VERSION.SDK_INT)
+                    .observed("targetSdk", info.targetSdkVersion)
+                    .observed("manufacturer", Build.MANUFACTURER)
+                    .observed("model", Build.MODEL)
+                    .observed("device", Build.DEVICE)
+                    .observed("hardwareAccelerated", hardwareAccelerated)
+                    .pin("device"));
+            SpiderDebug.log("env", "reason=%s app=%s(%s) debug=%s hardware=%s android=%s sdk=%s incremental=%s manufacturer=%s brand=%s model=%s device=%s product=%s supportedAbis=%s",
+                    reason, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.DEBUG, hardwareAccelerated,
+                    Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.VERSION.INCREMENTAL, Build.MANUFACTURER, Build.BRAND,
+                    Build.MODEL, Build.DEVICE, Build.PRODUCT, String.join(",", Build.SUPPORTED_ABIS));
+        } catch (Throwable ignored) {
+        }
     }
 
     public static boolean isLoginStateSync() {
