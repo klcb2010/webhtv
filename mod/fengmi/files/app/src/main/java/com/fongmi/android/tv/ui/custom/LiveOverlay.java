@@ -21,7 +21,7 @@ import com.fongmi.android.tv.R;
 /**
  * fengmi: 直播画面覆盖层。
  * 1) 无画面（电台/纯音频频道，videoSize 为 0）时显示默认占位图 R.drawable.artwork（盖在 PlayerView 之上、widget/control 之下）；
- * 2) 有画面时把分辨率 “宽 × 高” 追加到控制栏标题栏（mBinding.control.heading，标题/节目下方），随控制栏显示，不另外压字。
+ * 2) 有画面时把分辨率 “宽 × 高” 显示在控制栏频道名右侧：把标题栏 heading 改成横向，并把节目时间 subtitle 常驻隐藏。
  */
 public final class LiveOverlay {
 
@@ -30,7 +30,7 @@ public final class LiveOverlay {
     private LiveOverlay() {
     }
 
-    public static void attach(Activity activity, ViewGroup container, PlayerView playerView, ViewGroup heading) {
+    public static void attach(Activity activity, ViewGroup container, PlayerView playerView, ViewGroup heading, View subtitle) {
         if (activity == null || container == null || playerView == null) return;
         if (container.findViewWithTag(TAG) != null) return;
 
@@ -47,17 +47,22 @@ public final class LiveOverlay {
         container.addView(artwork, insertAt, artLp);
 
         TextView res = null;
+        if (subtitle != null) subtitle.setVisibility(View.GONE);
         if (heading != null) {
+            int gap = Math.round(activity.getResources().getDisplayMetrics().density * 10);
             TextView tv = new TextView(activity);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             tv.setTextColor(Color.parseColor("#CCFFFFFF"));
             tv.setSingleLine(true);
             tv.setVisibility(View.GONE);
             if (heading instanceof LinearLayout) {
+                LinearLayout ll = (LinearLayout) heading;
+                ll.setOrientation(LinearLayout.HORIZONTAL);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.topMargin = Math.round(activity.getResources().getDisplayMetrics().density * 2);
-                heading.addView(tv, lp);
+                lp.leftMargin = gap;
+                lp.gravity = android.view.Gravity.CENTER_VERTICAL;
+                ll.addView(tv, lp);
             } else {
                 heading.addView(tv, new ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -73,6 +78,7 @@ public final class LiveOverlay {
             @Override
             public void run() {
                 if (!artwork.isAttachedToWindow()) return;
+                if (subtitle != null && subtitle.getVisibility() != View.GONE) subtitle.setVisibility(View.GONE);
                 boolean hasVideo = false;
                 int w = 0, h = 0;
                 try {
