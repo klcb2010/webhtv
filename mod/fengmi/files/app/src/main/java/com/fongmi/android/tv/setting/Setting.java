@@ -340,6 +340,14 @@ public class Setting {
         Prefers.put("compact_episode_title", compact);
     }
 
+    public static String getSyncPaths() {
+        return Prefers.getString("sync_paths", "TV\nTVBox\nTVData");
+    }
+
+    public static void putSyncPaths(String paths) {
+        Prefers.put("sync_paths", paths);
+    }
+
     public static boolean isLoginStateSync() {
         return Prefers.getBoolean("login_state_sync", true);
     }

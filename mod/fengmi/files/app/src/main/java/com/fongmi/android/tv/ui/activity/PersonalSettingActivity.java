@@ -18,6 +18,7 @@ import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.dialog.DebugLogDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiDriveCheckDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiLoginStateDialog;
+import com.fongmi.android.tv.ui.dialog.OneKeySyncDialog;
 import com.fongmi.android.tv.utils.LoginStateSync;
 import com.github.catvod.utils.Prefers;
 
@@ -57,6 +58,7 @@ public class PersonalSettingActivity extends BaseActivity {
         binding.loginStateSync.setOnClickListener(v -> FengmiLoginStateDialog.show(this));
         binding.driveCheckAction.setOnClickListener(v -> FengmiDriveCheckDialog.show(this));
         binding.fengmiWebdav.setOnClickListener(v -> FengmiWebDavDialog.show(this));
+        binding.oneKeySync.setOnClickListener(v -> OneKeySyncDialog.create().show(this));
         refreshState();
     }
 
