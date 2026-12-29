@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fengmi_short_display">短顯</string>
+    <string name="fengmi_search">搜尋</string>
+    <string name="fengmi_cast">投屏</string>
+    <string name="fengmi_setting">設定</string>
+</resources>

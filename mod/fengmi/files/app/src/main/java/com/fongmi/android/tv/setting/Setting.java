@@ -332,6 +332,14 @@ public class Setting {
         }
     }
 
+    public static boolean isCompactEpisodeTitle() {
+        return Prefers.getBoolean("compact_episode_title");
+    }
+
+    public static void putCompactEpisodeTitle(boolean compact) {
+        Prefers.put("compact_episode_title", compact);
+    }
+
     public static boolean isLoginStateSync() {
         return Prefers.getBoolean("login_state_sync", true);
     }

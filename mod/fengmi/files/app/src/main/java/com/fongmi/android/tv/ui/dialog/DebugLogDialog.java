@@ -59,7 +59,7 @@ public final class DebugLogDialog {
 
         android.widget.TextView content = new android.widget.TextView(activity);
         content.setText(message);
-        content.setTextColor(Color.parseColor("#5F6368"));
+        content.setTextColor(FengmiDialogColors.secondary(activity));
         content.setTextSize(14);
         content.setLineSpacing(ResUtil.dp2px(activity, 2), 1f);
         panel.addView(content);
