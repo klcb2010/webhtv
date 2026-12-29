@@ -7,11 +7,13 @@ import android.os.Looper;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.appcompat.widget.LinearLayoutCompat;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import androidx.media3.ui.PlayerView;
@@ -62,7 +64,15 @@ public final class LiveOverlay {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.leftMargin = gap;
-                lp.gravity = android.view.Gravity.CENTER_VERTICAL;
+                lp.gravity = Gravity.CENTER_VERTICAL;
+                ll.addView(tv, lp);
+            } else if (heading instanceof LinearLayoutCompat) {
+                LinearLayoutCompat ll = (LinearLayoutCompat) heading;
+                ll.setOrientation(LinearLayoutCompat.HORIZONTAL);
+                LinearLayoutCompat.LayoutParams lp = new LinearLayoutCompat.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.setMarginStart(gap);
+                lp.gravity = Gravity.CENTER_VERTICAL;
                 ll.addView(tv, lp);
             } else {
                 heading.addView(tv, new ViewGroup.LayoutParams(
@@ -92,6 +102,16 @@ public final class LiveOverlay {
                     }
                 } catch (Throwable ignored) {
                 }
+                if (!hasVideo) {
+                    // WebView 直播：画面由 WebView 渲染，分辨率取 PlaybackActivity.getWebVideoWidth/Height
+                    int ww = callInt(activity, "getWebVideoWidth");
+                    int hh = callInt(activity, "getWebVideoHeight");
+                    if (ww > 0 && hh > 0) {
+                        w = ww;
+                        h = hh;
+                        hasVideo = true;
+                    }
+                }
                 boolean radio = false;
                 if (titleView != null) {
                     CharSequence cs = titleView.getText();
@@ -117,5 +137,20 @@ public final class LiveOverlay {
             }
         };
         handler.post(task);
+    }
+
+    private static int callInt(Object target, String name) {
+        Class<?> c = target == null ? null : target.getClass();
+        while (c != null) {
+            try {
+                java.lang.reflect.Method m = c.getDeclaredMethod(name);
+                m.setAccessible(true);
+                Object v = m.invoke(target);
+                return v instanceof Integer ? (Integer) v : 0;
+            } catch (Throwable ignored) {
+                c = c.getSuperclass();
+            }
+        }
+        return 0;
     }
 }
