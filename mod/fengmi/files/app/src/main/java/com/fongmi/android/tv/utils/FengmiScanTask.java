@@ -4,6 +4,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.bean.Device;
 import com.fongmi.android.tv.server.Server;
 import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Task;
 import com.github.catvod.Proxy;
 
 import java.net.Inet4Address;
