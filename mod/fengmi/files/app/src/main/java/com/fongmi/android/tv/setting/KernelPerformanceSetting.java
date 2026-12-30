@@ -171,7 +171,7 @@ public final class KernelPerformanceSetting {
         putPreload(engine, !light);
         putPreloadThreads(engine, 1);
         putPreloadSizeMb(engine, light ? 128 : 512);
-        putPreloadTimeSeconds(engine, light ? 20 : 60);
+        putPreloadTimeSeconds(engine, 20);
         putPreloadAheadSeconds(engine, 300);
         putPausePreloadPolicy(engine, 2);
         putAudioPassThrough(engine, kernel(engine) != 2);
