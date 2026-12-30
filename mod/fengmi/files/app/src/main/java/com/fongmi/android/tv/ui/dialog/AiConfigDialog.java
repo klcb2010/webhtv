@@ -21,7 +21,6 @@ import com.fongmi.android.tv.bean.AiConfig;
 import com.fongmi.android.tv.service.AiCompletionClient;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.utils.Notify;
-import com.fongmi.android.tv.utils.Task;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
@@ -106,7 +105,7 @@ public final class AiConfigDialog {
             AiConfig draft = read(enable, recommend, titleExtract, protocol, endpoint, apiKey, model, ua);
             if (!draft.isModelFetchReady()) { Notify.show(R.string.setting_ai_need_key); return; }
             Notify.show(R.string.setting_ai_fetching_models);
-            Task.execute(() -> {
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
                 AiCompletionClient.ModelFetchResult result = AiCompletionClient.fetchModels(draft);
                 App.post(() -> {
                     if (!result.ok || result.models.isEmpty()) {
@@ -130,7 +129,7 @@ public final class AiConfigDialog {
                 AiConfig next = read(enable, recommend, titleExtract, protocol, endpoint, apiKey, model, ua);
                 next.setEnabled(true);
                 Notify.show(R.string.setting_ai_testing);
-                Task.execute(() -> {
+                java.util.concurrent.CompletableFuture.runAsync(() -> {
                     AiCompletionClient.TestResult result = AiCompletionClient.testConfig(next);
                     App.post(() -> Notify.show(result.ok
                             ? activity.getString(R.string.setting_ai_test_ok, result.message)
