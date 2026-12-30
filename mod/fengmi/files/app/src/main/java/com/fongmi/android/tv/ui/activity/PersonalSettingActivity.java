@@ -51,6 +51,7 @@ public class PersonalSettingActivity extends BaseActivity {
         bind(binding.dialogSort, binding.dialogSortText, PersonalSettings.SITE_HEALTH_DIALOG_SORT, true);
         bind(binding.driveCheck, binding.driveCheckText, PersonalSettings.DRIVE_CHECK, true);
         bind(binding.episodeHistory, binding.episodeHistoryText, PersonalSettings.EPISODE_HISTORY, true);
+        binding.globalHistory.setOnClickListener(v -> showGlobalHistory());
         // 调试日志：单开关，开启时弹出调试日志窗（鱼壳行为）
         binding.debugLog.setOnClickListener(v -> {
             boolean next = !Setting.isDebugLog();
@@ -77,6 +78,7 @@ public class PersonalSettingActivity extends BaseActivity {
     private void refreshState() {
         if (binding == null) return;
         binding.debugLogText.setText(PersonalSettings.label(Setting.isDebugLog()));
+        binding.globalHistoryText.setText(getGlobalHistoryText());
         boolean on = Prefers.getBoolean(PersonalSettings.LOGIN_STATE_SYNC, true);
         int learned = 0;
         try {
@@ -85,6 +87,27 @@ public class PersonalSettingActivity extends BaseActivity {
         }
         binding.loginStateSyncText.setText(on ? ("已选 " + learned + " 条") : "已关闭");
         binding.cspWarmupText.setText(getCspWarmupText());
+    }
+
+    private void showGlobalHistory() {
+        String[] modes = {"关闭", "自动切换配置", "始终搜索"};
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("全局历史记录")
+                .setSingleChoiceItems(modes, Setting.getGlobalHistoryMode(), (dialog, which) -> {
+                    Setting.putGlobalHistoryMode(which);
+                    refreshState();
+                    dialog.dismiss();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private String getGlobalHistoryText() {
+        switch (Setting.getGlobalHistoryMode()) {
+            case Setting.GLOBAL_HISTORY_AUTO: return "自动切换配置";
+            case Setting.GLOBAL_HISTORY_SEARCH: return "始终搜索";
+            default: return "关闭";
+        }
     }
 
     private String getCspWarmupText() {
