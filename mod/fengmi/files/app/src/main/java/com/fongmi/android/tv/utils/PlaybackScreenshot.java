@@ -52,15 +52,15 @@ public final class PlaybackScreenshot {
                 mpv = player != null && player.getClass().getName().toLowerCase(Locale.ROOT).contains("mpv");
             } catch (Throwable ignored) {
             }
-            if (mpv) {
-                Task.execute(() -> {
-                    Bitmap frame = captureMpv(activity, playerView);
-                    if (frame != null) saveAsync(activity, frame, callback, main);
-                    else main.post(() -> captureSurface(activity, playerView, callback, main));
-                });
-            } else {
-                captureSurface(activity, playerView, callback, main);
+            if (!mpv) {
+                notifyError(main, callback, "仅 MPV 解码支持原画截图");
+                return;
             }
+            Task.execute(() -> {
+                Bitmap frame = captureMpv(activity, playerView);
+                if (frame != null) saveAsync(activity, frame, callback, main);
+                else notifyError(main, callback, "截图失败：MPV 单帧导出失败");
+            });
         };
         if (Looper.myLooper() == Looper.getMainLooper()) start.run();
         else main.post(start);
