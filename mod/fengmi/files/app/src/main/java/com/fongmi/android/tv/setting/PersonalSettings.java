@@ -13,6 +13,7 @@ public final class PersonalSettings {
     public static final String DRIVE_CHECK = "drive_check";
     public static final String DEBUG_LOG = "debug_log";
     public static final String LOGIN_STATE_SYNC = "login_state_sync";
+    public static final String EPISODE_HISTORY = "episode_history";
 
     private PersonalSettings() {
     }
