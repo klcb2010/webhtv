@@ -77,7 +77,7 @@ def patch_activity(flavor: str, path: Path) -> None:
         listener_anchor = "        mBinding.control.action.screenshot.setOnClickListener(view ->"
         if text.count(listener_anchor) != 1:
             raise SystemExit(f"[fengmi] screenshot visibility anchor mismatch: {flavor}")
-        text = text.replace(listener_anchor, "        " + visible + " // " + MARK + "\\n" + listener_anchor, 1)
+        text = text.replace(listener_anchor, "        " + visible + " // " + MARK + "\n" + listener_anchor, 1)
     path.write_text(text, encoding="utf-8")
     print(f"[fengmi] screenshot activity patched: {flavor}")
 
