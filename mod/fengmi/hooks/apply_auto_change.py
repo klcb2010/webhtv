@@ -120,7 +120,10 @@ def main() -> None:
     ):
         path, text = read(rel)
         if MARK not in text:
-            text = once(text, init_anchor, init_anchor + "        mBinding.autoChangeText.setText(Setting.getSwitch(PlayerSetting.isAutoChange()));\n", rel + " init")
+            init_count = text.count(init_anchor)
+            if init_count not in (1, 2):
+                raise SystemExit(f"[auto-change] {rel} init: expected one or two anchors, got {init_count}")
+            text = text.replace(init_anchor, init_anchor + "        mBinding.autoChangeText.setText(Setting.getSwitch(PlayerSetting.isAutoChange()));\\n", init_count)
             text = once(text, event_anchor, event_anchor + "        mBinding.autoChange.setOnClickListener(this::setAutoChange);\n", rel + " event")
             method = """    private void setAutoChange(View view) {
         PlayerSetting.putAutoChange(!PlayerSetting.isAutoChange());
