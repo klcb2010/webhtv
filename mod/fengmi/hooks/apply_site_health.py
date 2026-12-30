@@ -46,18 +46,8 @@ OLD_MULTI = '''    public void searchContent(List<Site> sites, String keyword, b
     }'''
 
 NEW_MULTI = '''    public void searchContent(List<Site> sites, String keyword, boolean quick) {
-        // ''' + MARKER + '''
-        searches.start(sites, site -> () -> {
-            long fmT0 = System.currentTimeMillis();
-            try {
-                Result fmResult = new SearchTask(site, keyword, quick, "1").call();
-                ''' + STORE + '''.recordSearch(site, true, fmResult.getList().size(), System.currentTimeMillis() - fmT0, "");
-                return fmResult;
-            } catch (Exception fmError) {
-                ''' + STORE + '''.recordSearch(site, false, 0, System.currentTimeMillis() - fmT0, fmError.getMessage());
-                throw fmError;
-            }
-        }, search::postValue);
+        List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
+        searches.start(targets, site -> new SearchTask(site, keyword, quick, "1"), search::postValue, searchProgress::postValue);
     }'''
 
 OLD_DETAIL = '''    public void detailContent(String key, String id) {
