@@ -83,8 +83,41 @@ def add_mirror_row(layout):
             </androidx.appcompat.widget.LinearLayoutCompat>
 
 '''
-    if anchor not in layout: raise SystemExit("[update-source] settings layout tail anchor missing")
-    return layout.replace(anchor, row + anchor, 1)
+    if anchor in layout:
+        return layout.replace(anchor, row + anchor, 1)
+    tv_anchor = '''        </androidx.appcompat.widget.LinearLayoutCompat>
+    </androidx.appcompat.widget.LinearLayoutCompat>
+</androidx.core.widget.NestedScrollView>'''
+    tv_row = '''        <androidx.appcompat.widget.LinearLayoutCompat
+            android:id="@+id/updateMirror"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/selector_item"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:nextFocusUp="@id/version"
+            android:orientation="horizontal">
+            <com.google.android.material.textview.MaterialTextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:text="更新镜像加速"
+                android:textColor="@color/white"
+                android:textSize="18sp" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/updateMirrorText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:textColor="@color/white"
+                android:textSize="18sp" />
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+'''
+    if tv_anchor in layout:
+        return layout.replace(tv_anchor, tv_row + tv_anchor, 1)
+    raise SystemExit("[update-source] settings layout tail anchor missing")
 
 def settings_java(source, flavor):
     imp = "import com.fongmi.android.tv.ui.dialog.FengmiUpdateMirrorDialog;\n"
