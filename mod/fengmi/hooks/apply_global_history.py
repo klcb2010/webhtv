@@ -70,7 +70,9 @@ def main() -> None:
 """
         new = """    public static List<History> get() {
         if (com.fongmi.android.tv.setting.Setting.isGlobalHistoryEnabled()) {
-            return AppDatabase.get().getHistoryDao().findAll();
+            List<History> items = AppDatabase.get().getHistoryDao().findAll();
+            items.sort((a, b) -> Long.compare(b.getCreateTime(), a.getCreateTime()));
+            return items; // History.getGlobalHistory
         }
         return get(VodConfig.getCid());
     }
