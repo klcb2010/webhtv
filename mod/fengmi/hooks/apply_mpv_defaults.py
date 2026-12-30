@@ -55,11 +55,8 @@ def main() -> None:
         raise SystemExit(f"[mpv-defaults] method anchor count={text.count(method_anchor)}")
     method = [
         "    private static void addFengmiMpvDefaults(MpvPlayerConfig.Builder builder) {",
-        "        // Honor the per-engine audio decoder preference; keep hardware as the default order.",
-        "        String audioDecoderOrder = PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_MPV, C.TRACK_TYPE_AUDIO) == androidx.media3.common.DecoderMode.SOFTWARE",
-        '                ? "lavc,aac_mediacodec,mp3_mediacodec,amrnb_mediacodec,amrwb_mediacodec"',
-        '                : "aac_mediacodec,mp3_mediacodec,amrnb_mediacodec,amrwb_mediacodec";',
-        '        builder.addPreInitStringOption("ad", audioDecoderOrder);',
+        "        // Keep mpv's native automatic audio decoder selection. Explicit ad lists",
+        "        // can reject valid live/VOD streams on devices with different decoder names.",
         "        // Pre-init defaults; mpv.conf remains available for user overrides.",
     ]
     for key, value in OPTIONS:
