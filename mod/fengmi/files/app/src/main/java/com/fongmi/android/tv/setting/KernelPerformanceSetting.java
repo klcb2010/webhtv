@@ -25,6 +25,8 @@ public final class KernelPerformanceSetting {
             copyInt("player_back_buffer_" + i, key(i, "back_buffer"), 0, 0, 3);
             copyInt("player_cache_" + i, key(i, "play_cache"), 0, 0, 4);
             copyBool(key(i, "preload"), PreloadSetting.isEnabled());
+            copyBool(key(i, "audio_pass_through"), OutputSetting.isAudioPassThrough());
+            copyBool(key(i, "prefer_aac"), OutputSetting.isPreferAAC());
             copyInt(key(i, "preload_threads"), key(i, "preload_threads"), PreloadSetting.getThreads(), 1, 4);
             copyInt(key(i, "preload_size"), key(i, "preload_size"), PreloadSetting.getSizeMb(), 128, 32768);
             copyInt(key(i, "preload_time"), key(i, "preload_time"), PreloadSetting.getTimeSeconds(), 20, 120);
