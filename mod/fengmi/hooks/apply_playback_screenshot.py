@@ -53,15 +53,6 @@ def patch_layout(flavor: str, path: Path) -> None:
 def patch_activity(flavor: str, path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     visible = "mBinding.control.action.screenshot.setVisibility(com.fongmi.android.tv.setting.PlayerSetting.isMpv() ? android.view.View.VISIBLE : android.view.View.GONE);"
-    if visible not in text:
-        anchor_visibility = "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());\n"
-        if text.count(anchor_visibility) != 1:
-            raise SystemExit(f"[fengmi] screenshot visibility anchor mismatch: {flavor}")
-        text = text.replace(anchor_visibility, "        " + visible + " // " + MARK + "\n" + anchor_visibility, 1)
-    if MARK in text and "PlaybackScreenshot.capture" in text:
-        path.write_text(text, encoding="utf-8")
-        print(f"[fengmi] screenshot activity already patched: {flavor}")
-        return
     imp = "import com.fongmi.android.tv.utils.PlaybackScreenshot;\n"
     anchor_import = "import com.fongmi.android.tv.utils.Notify;\n"
     if imp not in text:
@@ -78,9 +69,15 @@ def patch_activity(flavor: str, path: Path) -> None:
                         android.widget.Toast.makeText(VideoActivity.this, message == null ? "截图失败" : message, android.widget.Toast.LENGTH_SHORT).show();
                     }
                 })); // ''' + MARK + "\n"
-    if text.count(anchor) != 1:
-        raise SystemExit(f"[fengmi] screenshot click anchor mismatch: {flavor}")
-    text = text.replace(anchor, anchor + listener, 1)
+    if listener not in text:
+        if text.count(anchor) != 1:
+            raise SystemExit(f"[fengmi] screenshot click anchor mismatch: {flavor}")
+        text = text.replace(anchor, anchor + listener, 1)
+    if visible not in text:
+        listener_anchor = "        mBinding.control.action.screenshot.setOnClickListener(view ->"
+        if text.count(listener_anchor) != 1:
+            raise SystemExit(f"[fengmi] screenshot visibility anchor mismatch: {flavor}")
+        text = text.replace(listener_anchor, "        " + visible + " // " + MARK + "\\n" + listener_anchor, 1)
     path.write_text(text, encoding="utf-8")
     print(f"[fengmi] screenshot activity patched: {flavor}")
 
