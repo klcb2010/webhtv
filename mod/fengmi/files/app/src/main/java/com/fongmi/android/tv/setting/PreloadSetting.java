@@ -34,6 +34,7 @@ public class PreloadSetting {
     }
     public static void putSizeMb(int size) {
         Prefers.put("preload_size", Math.clamp(size, MIN_SIZE_MB, MAX_SIZE_MB));
+        com.fongmi.android.tv.player.exo.ExoMediaSourceFactory.updateCacheLimit();
     }
     public static long getSizeBytes() { return getSizeMb() * 1024L * 1024L; }
     public static int getTimeSeconds() {
