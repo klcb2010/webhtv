@@ -25,7 +25,7 @@ HOOK = r"""
         com.fongmi.android.tv.App.post(() -> {
             if (gen != mAiRecommendGen || isFinishing()) return;
             if (com.fongmi.android.tv.setting.Setting.isAiTitleExtractionEnabled()) {
-                com.fongmi.android.tv.utils.Task.execute(() -> {
+                java.util.concurrent.CompletableFuture.runAsync(() -> {
                     String title = com.fongmi.android.tv.service.AiTitleExtractService.extract(rawName);
                     com.fongmi.android.tv.App.post(() -> {
                         if (gen != mAiRecommendGen || isFinishing()) return;
@@ -81,7 +81,7 @@ HOOK = r"""
         }
         final String reqTitle = title == null ? "" : title;
         final com.fongmi.android.tv.bean.Vod reqVod = vod;
-        com.fongmi.android.tv.utils.Task.execute(() -> {
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
             java.util.List<com.fongmi.android.tv.service.AiRecommendService.Item> items = null;
             boolean directorTried = false;
             boolean episodeTried = false;
@@ -97,7 +97,7 @@ HOOK = r"""
                         try { dir = reqVod.getDirector(); } catch (Throwable ignored) {}
                         if (dir != null && !dir.trim().isEmpty()) {
                             items = com.fongmi.android.tv.service.DoubanRecommendService.loadByDirector(dir, reqTitle);
-                            com.fongmi.android.tv.utils.ModDebugLog.w("DoubanRecommend", "director fallback " + dir + " -> " + (items == null ? 0 : items.size()));
+                            android.util.Log.w("DoubanRecommend", "director fallback " + dir + " -> " + (items == null ? 0 : items.size()));
                             if (items != null && !items.isEmpty()) break;
                         }
                     }
@@ -108,7 +108,7 @@ HOOK = r"""
                             java.util.List<String> kws = com.fongmi.android.tv.service.DoubanRecommendService.episodeKeywords(reqVod);
                             if (kws != null && !kws.isEmpty()) {
                                 items = com.fongmi.android.tv.service.DoubanRecommendService.loadByEpisodeKeywords(kws, reqTitle);
-                                com.fongmi.android.tv.utils.ModDebugLog.w("DoubanRecommend", "episode fallback " + kws + " -> " + (items == null ? 0 : items.size()));
+                                android.util.Log.w("DoubanRecommend", "episode fallback " + kws + " -> " + (items == null ? 0 : items.size()));
                                 if (items != null && !items.isEmpty()) break;
                             }
                         } catch (Throwable ignored) {}
@@ -165,7 +165,7 @@ HOOK = r"""
         }
         final String reqTitle = title == null ? "" : title;
         final com.fongmi.android.tv.bean.Vod reqVod = vod;
-        com.fongmi.android.tv.utils.Task.execute(() -> {
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
             Exception last = null;
             java.util.List<com.fongmi.android.tv.service.AiRecommendService.Item> items = null;
             for (int i = 0; i < 3; i++) {
@@ -281,7 +281,7 @@ HOOK = r"""
                     }
                 });
                 tv.setOnClickListener(v -> {
-                    try { saveHistory(); } catch (Throwable ignored) {}
+                    try { saveHistory(false); } catch (Throwable ignored) {}
                     try { player().stop(); } catch (Throwable ignored) {}
                     try { player().clear(); } catch (Throwable ignored) {}
                     com.fongmi.android.tv.ui.activity.SearchActivity.start(VideoActivity.this, clickTitle);

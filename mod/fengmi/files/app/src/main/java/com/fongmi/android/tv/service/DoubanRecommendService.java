@@ -50,7 +50,7 @@ public final class DoubanRecommendService {
 
         String subjectId = resolveSubjectId(q);
         if (TextUtils.isEmpty(subjectId)) {
-            com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "no subject for " + q);
+            Log.w(TAG, "no subject for " + q);
             return out;
         }
 
@@ -58,7 +58,7 @@ public final class DoubanRecommendService {
         try {
             out.addAll(loadRexxar(subjectId, q));
         } catch (Throwable e) {
-            com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "rexxar fail: " + e.getMessage());
+            Log.w(TAG, "rexxar fail: " + e.getMessage());
         }
         if (!out.isEmpty()) return limit(out);
 
@@ -66,7 +66,7 @@ public final class DoubanRecommendService {
         try {
             out.addAll(loadHtml(subjectId, q));
         } catch (Throwable e) {
-            com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "html fail: " + e.getMessage());
+            Log.w(TAG, "html fail: " + e.getMessage());
         }
         return limit(out);
     }
@@ -88,12 +88,12 @@ public final class DoubanRecommendService {
         try {
             String celebrityId = resolveCelebrityId(name);
             if (TextUtils.isEmpty(celebrityId)) {
-                com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "no celebrity for " + name);
+                Log.w(TAG, "no celebrity for " + name);
                 return out;
             }
             out.addAll(loadCelebrityWorks(celebrityId, exclude));
         } catch (Throwable e) {
-            com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "director fail: " + e.getMessage());
+            Log.w(TAG, "director fail: " + e.getMessage());
         }
         return limit(out);
     }
@@ -181,7 +181,7 @@ public final class DoubanRecommendService {
                 if (!out.isEmpty()) return out;
             }
         } catch (Throwable e) {
-            com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "episode word fail " + word + ": " + e.getMessage());
+            Log.w(TAG, "episode word fail " + word + ": " + e.getMessage());
         }
         return out;
     }
@@ -485,7 +485,7 @@ public final class DoubanRecommendService {
                     return out;
                 }
             } catch (Throwable e) {
-                com.fongmi.android.tv.utils.ModDebugLog.w(TAG, "rexxar path fail " + url + " " + e.getMessage());
+                Log.w(TAG, "rexxar path fail " + url + " " + e.getMessage());
             }
         }
         return out;
