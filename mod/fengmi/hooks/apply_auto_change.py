@@ -120,6 +120,11 @@ def main() -> None:
     ):
         path, text = read(rel)
         if MARK not in text:
+            # The fish-shell flat playback settings page already owns this row and listener.
+            if ("mBinding.autoChangeText.setText(getSwitch(FengmiPlayerSetting.isAutoChange()))" in text
+                    and "mBinding.autoChange.setOnClickListener(this::setAutoChange);" in text):
+                print("[auto-change] fish playback page already contains auto-change row:", rel)
+                continue
             init_count = text.count(init_anchor)
             if init_count not in (1, 2):
                 raise SystemExit(f"[auto-change] {rel} init: expected one or two anchors, got {init_count}")
