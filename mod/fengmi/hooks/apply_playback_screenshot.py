@@ -19,7 +19,7 @@ def patch_layout(flavor: str, path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     if MARK in text:
         if 'android:id="@+id/screenshot"' in text and 'android:visibility="gone"' not in text:
-            text = text.replace('android:tag="fengmi.playback-screenshot" />', 'android:tag="fengmi.playback-screenshot"\\n            android:visibility="gone" />', 1)
+            text = text.replace('android:tag="fengmi.playback-screenshot" />', 'android:tag="fengmi.playback-screenshot"\n            android:visibility="gone" />', 1)
             path.write_text(text, encoding="utf-8")
         print(f"[fengmi] screenshot layout already patched: {flavor}")
         return
@@ -41,7 +41,8 @@ def patch_layout(flavor: str, path: Path) -> None:
             android:id="@+id/screenshot"
             style="@style/Control"
             android:text="截图"
-            android:tag="fengmi.playback-screenshot" />
+            android:tag="fengmi.playback-screenshot"
+            android:visibility="gone" />
 
 '''
     text = text.replace(anchor, widget + anchor, 1)
@@ -53,10 +54,10 @@ def patch_activity(flavor: str, path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     visible = "mBinding.control.action.screenshot.setVisibility(com.fongmi.android.tv.setting.PlayerSetting.isMpv() ? android.view.View.VISIBLE : android.view.View.GONE);"
     if visible not in text:
-        anchor_visibility = "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());\\n"
+        anchor_visibility = "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());\n"
         if text.count(anchor_visibility) != 1:
             raise SystemExit(f"[fengmi] screenshot visibility anchor mismatch: {flavor}")
-        text = text.replace(anchor_visibility, "        " + visible + " // " + MARK + "\\n" + anchor_visibility, 1)
+        text = text.replace(anchor_visibility, "        " + visible + " // " + MARK + "\n" + anchor_visibility, 1)
     if MARK in text and "PlaybackScreenshot.capture" in text:
         path.write_text(text, encoding="utf-8")
         print(f"[fengmi] screenshot activity already patched: {flavor}")
