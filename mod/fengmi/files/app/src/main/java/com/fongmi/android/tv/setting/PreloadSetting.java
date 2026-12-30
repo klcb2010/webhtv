@@ -5,7 +5,7 @@ import com.github.catvod.utils.Prefers;
 /** FongMi preload runtime settings backed by per-engine fish-shell preferences. */
 public class PreloadSetting {
     public static final int MIN_THREADS = 1;
-    public static final int MAX_THREADS = 4;
+    public static final int MAX_THREADS = 10;
     public static final int MIN_SIZE_MB = 128;
     public static final int MAX_SIZE_MB = 32768;
     public static final int STEP_SIZE_MB = 128;
