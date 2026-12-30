@@ -18,7 +18,6 @@
 <string name="player_auto_change">自动换源</string>
 <string name="player_speed">长按倍速</string>
 <string name="player_audio_passthrough">音频直通</string>
-<string name="dialog_reset">重置</string>
 <string name="setting_show">显示</string>
 <string name="player_button_up">上移</string>
 <string name="player_button_down">下移</string>
