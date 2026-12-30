@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply conservative MPV defaults through the 5.8.9 MpvPlayerConfig API."""
+"""Apply display-aware MPV HDR and decoder defaults through the 5.8.9 API."""
 from __future__ import annotations
 
 import sys
@@ -7,24 +7,21 @@ from pathlib import Path
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 TARGET = ROOT / "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java"
-MARKER = "FENGMI_MPV_DEFAULTS_V1"
+MARKER = "FENGMI_MPV_DEFAULTS_V2"
 
 OPTIONS = (
+    # Hardware decode is opt-in-safe: MPV falls back to software when the
+    # device decoder cannot safely handle the stream.
     ("hwdec", "auto-safe"),
-    ("hwdec-codecs", "hevc,h264,vp9"),
-    ("tone-mapping", "hable"),
-    ("target-prim", "bt.709"),
-    ("target-trc", "bt.1886"),
-    ("target-peak", "250"),
-    ("hdr-compute-peak", "no"),
-    ("gamut-mapping-mode", "clip"),
+    # Let MPV select the display/output color space. Do not force BT.709:
+    # that would unnecessarily tone-map HDR content on HDR-capable displays.
+    ("tone-mapping", "auto"),
+    ("target-prim", "auto"),
+    ("target-trc", "auto"),
+    ("target-peak", "auto"),
+    ("hdr-compute-peak", "yes"),
+    ("gamut-mapping-mode", "perceptual"),
     ("video-sync", "audio"),
-    ("video-sync-max-video-change", "4"),
-    ("deband", "no"),
-    ("dither", "no"),
-    ("scale", "bilinear"),
-    ("cscale", "bilinear"),
-    ("dscale", "bilinear"),
     ("cache", "yes"),
     ("cache-secs", "10"),
     ("demuxer-max-bytes", "52428800"),
