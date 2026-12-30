@@ -56,7 +56,7 @@ def main() -> None:
         return cache = new SimpleCache(dir, evictor, getDatabaseProvider());
     }
 
-    static synchronized void updateCacheLimit() {
+    public static synchronized void updateCacheLimit() {
         long limit = PreloadSetting.getSizeBytes();
         if (cache == null || evictor == null || limit == cacheLimit) return;
         evictor.setMaxBytes(getMaxCacheSize(Path.exoCache(), limit));
