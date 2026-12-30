@@ -34,7 +34,7 @@ public final class PlaybackPerformanceSetting {
         int engine = FengmiPlayerSetting.getPlayer();
         KernelPerformanceSetting.applyPreset(engine, value);
         FengmiPlayerSetting.putBuffer(KernelPerformanceSetting.getBuffer(engine));
-        FengmiPreloadSetting.applyCurrentEngineToRuntime();
+        FengmiPlayerSetting.applyCurrentEngineToRuntime();
         Prefers.put(KEY_PROFILE, value);
     }
 }
