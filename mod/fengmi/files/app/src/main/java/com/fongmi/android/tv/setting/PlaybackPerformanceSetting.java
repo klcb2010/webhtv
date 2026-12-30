@@ -27,41 +27,13 @@ public final class PlaybackPerformanceSetting {
     }
     public static void applyProfile(int profile) {
         int value = Math.max(PROFILE_RECOMMENDED, Math.min(PROFILE_CUSTOM, profile));
-        if (value == PROFILE_CUSTOM) { markCustom(); return; }
-        if (value == PROFILE_RECOMMENDED) {
-            FengmiPlayerSetting.putBuffer(3);
-            FengmiPlayerSetting.putBufferBytesOption(1);
-            FengmiPlayerSetting.putBackBufferOption(1);
-            FengmiPlayerSetting.putPlayCacheOption(2);
-            FengmiPreloadSetting.putPreload(true);
-            FengmiPreloadSetting.putPreloadThreads(2);
-            FengmiPreloadSetting.putPreloadSizeMb(512);
-            FengmiPreloadSetting.putPreloadTimeSeconds(60);
-            FengmiPreloadSetting.putPreloadAheadSeconds(300);
-            FengmiPreloadSetting.putPausePreloadPolicy(FengmiPreloadSetting.PAUSE_PRELOAD_ALWAYS);
-        } else if (value == PROFILE_COMPATIBLE) {
-            FengmiPlayerSetting.putBuffer(4);
-            FengmiPlayerSetting.putBufferBytesOption(0);
-            FengmiPlayerSetting.putBackBufferOption(0);
-            FengmiPlayerSetting.putPlayCacheOption(0);
-            FengmiPreloadSetting.putPreload(false);
-            FengmiPreloadSetting.putPreloadThreads(1);
-            FengmiPreloadSetting.putPreloadSizeMb(128);
-            FengmiPreloadSetting.putPreloadTimeSeconds(20);
-            FengmiPreloadSetting.putPreloadAheadSeconds(60);
-            FengmiPreloadSetting.putPausePreloadPolicy(FengmiPreloadSetting.PAUSE_PRELOAD_WIFI);
-        } else {
-            FengmiPlayerSetting.putBuffer(2);
-            FengmiPlayerSetting.putBufferBytesOption(0);
-            FengmiPlayerSetting.putBackBufferOption(0);
-            FengmiPlayerSetting.putPlayCacheOption(0);
-            FengmiPreloadSetting.putPreload(false);
-            FengmiPreloadSetting.putPreloadThreads(1);
-            FengmiPreloadSetting.putPreloadSizeMb(128);
-            FengmiPreloadSetting.putPreloadTimeSeconds(20);
-            FengmiPreloadSetting.putPreloadAheadSeconds(60);
-            FengmiPreloadSetting.putPausePreloadPolicy(FengmiPreloadSetting.PAUSE_PRELOAD_WIFI);
+        if (value == PROFILE_CUSTOM) {
+            markCustom();
+            return;
         }
+        int engine = FengmiPlayerSetting.getPlayer();
+        KernelPerformanceSetting.applyPreset(engine, value);
+        FengmiPlayerSetting.putBuffer(KernelPerformanceSetting.getBuffer(engine));
+        FengmiPreloadSetting.applyCurrentEngineToRuntime();
         Prefers.put(KEY_PROFILE, value);
-    }
-}
+    }}
