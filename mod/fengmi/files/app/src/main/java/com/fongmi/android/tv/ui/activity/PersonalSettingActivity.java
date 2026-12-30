@@ -21,6 +21,7 @@ import com.fongmi.android.tv.ui.dialog.DebugLogDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiDriveCheckDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiLoginStateDialog;
 import com.fongmi.android.tv.ui.dialog.ManagePageDialog;
+import com.fongmi.android.tv.ui.dialog.AiConfigDialog;
 import com.fongmi.android.tv.ui.dialog.OneKeySyncDialog;
 import com.fongmi.android.tv.utils.LoginStateSync;
 import com.github.catvod.utils.Prefers;
@@ -52,6 +53,8 @@ public class PersonalSettingActivity extends BaseActivity {
         bind(binding.driveCheck, binding.driveCheckText, PersonalSettings.DRIVE_CHECK, true);
         bind(binding.episodeHistory, binding.episodeHistoryText, PersonalSettings.EPISODE_HISTORY, true);
         bind(binding.playBackToDetail, binding.playBackToDetailText, PersonalSettings.PLAY_BACK_TO_DETAIL, true);
+        binding.recommendSource.setOnClickListener(v -> showRecommendSource());
+        binding.aiConfig.setOnClickListener(v -> AiConfigDialog.show(this, config -> refreshState()));
         binding.globalHistory.setOnClickListener(v -> showGlobalHistory());
         // 调试日志：单开关，开启时弹出调试日志窗（鱼壳行为）
         binding.debugLog.setOnClickListener(v -> {
@@ -80,6 +83,8 @@ public class PersonalSettingActivity extends BaseActivity {
         if (binding == null) return;
         binding.debugLogText.setText(PersonalSettings.label(Setting.isDebugLog()));
         binding.globalHistoryText.setText(getGlobalHistoryText());
+        binding.recommendSourceText.setText(getRecommendSourceText());
+        binding.aiConfigText.setText(Setting.isAiRecommendReady() ? "已配置" : "未配置");
         boolean on = Prefers.getBoolean(PersonalSettings.LOGIN_STATE_SYNC, true);
         int learned = 0;
         try {
@@ -88,6 +93,28 @@ public class PersonalSettingActivity extends BaseActivity {
         }
         binding.loginStateSyncText.setText(on ? ("已选 " + learned + " 条") : "已关闭");
         binding.cspWarmupText.setText(getCspWarmupText());
+    }
+
+    private void showRecommendSource() {
+        String[] modes = {"关闭", "AI", "豆瓣", "自动（豆瓣优先，AI兜底）"};
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("个性推荐来源")
+                .setSingleChoiceItems(modes, Setting.getRecommendSource(), (dialog, which) -> {
+                    Setting.putRecommendSource(which);
+                    refreshState();
+                    dialog.dismiss();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private String getRecommendSourceText() {
+        switch (Setting.getRecommendSource()) {
+            case Setting.RECOMMEND_AI: return "AI";
+            case Setting.RECOMMEND_DOUBAN: return "豆瓣";
+            case Setting.RECOMMEND_AUTO: return "自动";
+            default: return "关闭";
+        }
     }
 
     private void showGlobalHistory() {

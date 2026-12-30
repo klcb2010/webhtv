@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="personal_recommend_section">For You</string>
+    <string name="ai_recommend_loading_short">Loading…</string>
+    <string name="ai_recommend_empty">No recommendations</string>
+    <string name="ai_recommend_retry">Failed</string>
+    <string name="ai_recommend_retry_action">Tap to retry</string>
+    <string name="setting_ai_enable">Enable AI service</string>
+    <string name="setting_ai_recommendation_switch">AI recommendation</string>
+    <string name="setting_ai_title_extraction">AI title extraction</string>
+    <string name="setting_ai_protocol">Protocol</string>
+    <string name="setting_ai_endpoint">API endpoint / base URL</string>
+    <string name="setting_ai_api_key">API key</string>
+    <string name="setting_ai_model">Model</string>
+    <string name="setting_ai_fetch_models">Fetch models</string>
+    <string name="setting_ai_user_agent">Custom User-Agent</string>
+    <string name="setting_ai_user_agent_hint">Optional</string>
+    <string name="setting_ai_config">AI settings</string>
+    <string name="setting_ai_need_key">Fill endpoint and API key first</string>
+    <string name="setting_ai_fetching_models">Fetching models…</string>
+    <string name="setting_ai_fetch_models_fail">Fetch models failed: %1$s</string>
+    <string name="ai_config_saved">Saved</string>
+    <string name="setting_ai_testing">Testing AI connection…</string>
+    <string name="setting_ai_test">Test connection</string>
+    <string name="setting_ai_test_ok">Test succeeded: %1$s</string>
+    <string name="setting_ai_test_fail">Test failed: %1$s</string>
+</resources>
