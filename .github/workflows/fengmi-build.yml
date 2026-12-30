@@ -184,20 +184,19 @@ jobs:
               print("MPVLib entries absent; AAR already uses external MPVLib source")
 
           # Match the exact libc++_shared.so digest declared by the bundled MPV runtime.
-          # Do not bypass RuntimeModule.verifyHostLibrary: align the host library instead.
-          import glob, shutil
-          os.makedirs("native_hostlibs", exist_ok=True)
+          # The 5.8.9 native verification task requires this library inside lib-mpvplayer-release.aar.
+          import glob, hashlib
+          mpv_aar = "app/libs/lib-mpvplayer-release.aar"
           for abi, apk in apks.items():
               key = f"lib/{abi}/libc++_shared.so"
               with zipfile.ZipFile(apk) as z:
                   if key not in z.namelist():
                       raise SystemExit(f"official APK missing {key}")
                   data = z.read(key)
-              out = f"native_hostlibs/{abi}/libc++_shared.so"
-              os.makedirs(os.path.dirname(out), exist_ok=True)
-              open(out, "wb").write(data)
-              # Remove any AAR-provided copy so Gradle packages only the aligned host library.
+              # Remove competing copies from other AARs to avoid duplicate JNI packaging.
               for aar in glob.glob("app/libs/*.aar"):
+                  if aar == mpv_aar:
+                      continue
                   tmp = aar + ".host.tmp"
                   changed = False
                   with zipfile.ZipFile(aar) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
@@ -210,10 +209,20 @@ jobs:
                       os.replace(tmp, aar)
                   else:
                       os.remove(tmp)
-              target = f"app/src/main/jniLibs/{abi}/libc++_shared.so"
-              os.makedirs(os.path.dirname(target), exist_ok=True)
-              shutil.copy2(out, target)
-              print("aligned MPV host libc++", abi, len(data))
+              # Replace or add the aligned library in the exact AAR checked by Gradle.
+              tmp = mpv_aar + ".host.tmp"
+              with zipfile.ZipFile(mpv_aar) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+                  for item in zin.infolist():
+                      if item.filename == f"jni/{abi}/libc++_shared.so":
+                          continue
+                      zout.writestr(item, zin.read(item.filename))
+                  zout.writestr(f"jni/{abi}/libc++_shared.so", data)
+              os.replace(tmp, mpv_aar)
+              with zipfile.ZipFile(mpv_aar) as z:
+                  actual = hashlib.sha256(z.read(f"jni/{abi}/libc++_shared.so")).hexdigest()
+              expected = hashlib.sha256(data).hexdigest()
+              assert actual == expected, f"MPV host libc++ mismatch for {abi}"
+              print("aligned MPV AAR host libc++", abi, len(data), actual)
           PY
 
       - name: Cache libass AAR
