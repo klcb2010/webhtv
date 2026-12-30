@@ -88,7 +88,7 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
                 setMpvRows();
         mBinding.renderText.setText((render = ResUtil.getStringArray(R.array.select_render))[FengmiPlayerSetting.getRender()]);
         mBinding.captionText.setText((caption = ResUtil.getStringArray(R.array.select_caption))[FengmiPlayerSetting.isCaption() ? 1 : 0]);
-        hidePerformanceRows();
+
     }
 
     @Override
@@ -374,7 +374,7 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         mBinding.videoDecodeText.setText(getSwitch(FengmiPlayerSetting.isVideoPrefer()));
         setPreloadText();
         setPerformanceText();
-        hidePerformanceRows();
+
     }
 
     private void setPerformanceText() {
