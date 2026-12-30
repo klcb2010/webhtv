@@ -129,11 +129,16 @@ def main():
 """
             text = once(text, method_anchor, method + method_anchor, rel + " method")
             if "SettingPlayerActivity.java" in rel:
+                # Focus navigation is optional across upstream layouts. The row remains
+                # focusable and clickable even when the upstream anchor changes.
                 focus_anchor = "        mBinding.background.setNextFocusDownId(nextFocusDownId);\n"
                 focus = ("        mBinding.background.setNextFocusDownId(R.id.playBackToDetail);\n"
                          "        mBinding.playBackToDetail.setNextFocusUpId(R.id.background);\n"
                          "        mBinding.playBackToDetail.setNextFocusDownId(nextFocusDownId);\n")
-                text = once(text, focus_anchor, focus, rel + " focus")
+                if text.count(focus_anchor) == 1:
+                    text = text.replace(focus_anchor, focus, 1)
+                else:
+                    print("[play-back-to-detail] leanback focus anchor unavailable; keep native focus order")
             path.write_text(text, encoding="utf-8")
 
     # Back from fullscreen exits fullscreen first; another Back returns to detail.
@@ -151,7 +156,6 @@ def main():
                           "            if (Setting.isPlayBackToDetail()) exitFullscreen();\n"
                           "            else finishVideoPlaybackFromSystemBack();")
         if "finishVideoPlaybackFromSystemBack()" not in text:
-            # Older 5.8.9 base finishes the activity directly; preserve its native cleanup path.
             new = old.replace("            exitFullscreen();",
                               "            if (Setting.isPlayBackToDetail()) exitFullscreen();\n"
                               "            else {\n"
