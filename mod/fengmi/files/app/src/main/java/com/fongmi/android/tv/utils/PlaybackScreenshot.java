@@ -18,7 +18,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import androidx.media3.ui.PlayerView;
 
-import com.fongmi.android.tv.utils.Task;
+import com.github.catvod.utils.Task;
 
 import java.io.File;
 import java.io.OutputStream;
