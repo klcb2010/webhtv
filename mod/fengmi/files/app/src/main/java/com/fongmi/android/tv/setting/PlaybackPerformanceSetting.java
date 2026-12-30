@@ -49,6 +49,7 @@ public final class PlaybackPerformanceSetting {
         }
     }
     public static void applyProfile(int profile) {
+        ensureInitialized();
         int value = Math.max(PROFILE_RECOMMENDED, Math.min(PROFILE_CUSTOM, profile));
         if (value == PROFILE_CUSTOM) {
             markCustom();
