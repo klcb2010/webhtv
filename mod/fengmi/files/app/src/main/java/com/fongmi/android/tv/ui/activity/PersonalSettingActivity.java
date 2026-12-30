@@ -53,6 +53,7 @@ public class PersonalSettingActivity extends BaseActivity {
         bind(binding.driveCheck, binding.driveCheckText, PersonalSettings.DRIVE_CHECK, true);
         bind(binding.episodeHistory, binding.episodeHistoryText, PersonalSettings.EPISODE_HISTORY, true);
         bind(binding.playBackToDetail, binding.playBackToDetailText, PersonalSettings.PLAY_BACK_TO_DETAIL, true);
+        bind(binding.homeEnterLive, binding.homeEnterLiveText, PersonalSettings.HOME_ENTER_LIVE, false);
         binding.recommendSource.setOnClickListener(v -> showRecommendSource());
         binding.aiConfig.setOnClickListener(v -> AiConfigDialog.show(this, config -> refreshState()));
         binding.globalHistory.setOnClickListener(v -> showGlobalHistory());

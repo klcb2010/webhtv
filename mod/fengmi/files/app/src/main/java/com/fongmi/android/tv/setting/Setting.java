@@ -448,4 +448,12 @@ public class Setting {
         if (keys != null) for (String key : keys) if (key != null && !key.trim().isEmpty()) result.add(key.trim());
         Prefers.put("csp_warmup_sites", App.gson().toJson(result));
     }
+    /** 启动后默认进入直播；仅本次进程首次进入首页时判断。 */
+    public static boolean isHomeEnterLive() {
+        return Prefers.getBoolean("home_enter_live", false);
+    }
+
+    public static void putHomeEnterLive(boolean value) {
+        Prefers.put("home_enter_live", value);
+    }
 }
