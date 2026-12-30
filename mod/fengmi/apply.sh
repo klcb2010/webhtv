@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fengmi mod entry (FongMi/TV 5.8.9 base): applies every customisation that
 # lives under mod/fengmi. Usage: bash mod/fengmi/apply.sh <REPO_ROOT>
+# Preload thread bounds follow fish-shell's 1-10 option range.
 set -euo pipefail
 
 ROOT="${1:-$(pwd)}"
