@@ -85,8 +85,13 @@ public final class PlayerButtonSetting {
             visible.setChecked(!hidden.contains(id));
             visible.setOnCheckedChangeListener((button, checked) -> {
                 Set<Integer> next = getHidden();
-                if (checked) next.remove(id);
-                else next.add(id);
+                if (checked) {
+                    next.remove(id);
+                    target.setVisibility(View.VISIBLE);
+                } else {
+                    next.add(id);
+                    target.setVisibility(View.GONE);
+                }
                 Prefers.put(HIDDEN, join(next));
                 applyHidden(root);
             });
@@ -132,21 +137,21 @@ public final class PlayerButtonSetting {
         if (outer.getChildCount() == 0 || !(outer.getChildAt(0) instanceof ViewGroup)) return;
         ViewGroup container = (ViewGroup) outer.getChildAt(0);
         List<Integer> order = getOrder(root);
-        List<View> views = new ArrayList<>();
+        java.util.Map<Integer, View> views = new java.util.HashMap<>();
         int insertAt = container.getChildCount();
         for (int id : IDS) {
             View view = root.findViewById(id);
             if (view != null && view.getParent() == container) {
                 insertAt = Math.min(insertAt, container.indexOfChild(view));
-                views.add(view);
+                views.put(id, view);
             }
         }
         if (views.size() < 2) return;
-        for (View view : views) container.removeView(view);
+        for (View view : views.values()) container.removeView(view);
         int index = Math.min(insertAt, container.getChildCount());
         for (int id : order) {
-            View view = root.findViewById(id);
-            if (view != null && view.getParent() == null) container.addView(view, Math.min(index++, container.getChildCount()));
+            View view = views.get(id);
+            if (view != null) container.addView(view, Math.min(index++, container.getChildCount()));
         }
     }
 
