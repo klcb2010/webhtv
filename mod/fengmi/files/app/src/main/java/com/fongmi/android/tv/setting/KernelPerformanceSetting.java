@@ -24,8 +24,18 @@ public final class KernelPerformanceSetting {
             copyInt("player_buffer_bytes_" + i, key(i, "buffer_bytes"), 0, 0, 3);
             copyInt("player_back_buffer_" + i, key(i, "back_buffer"), 0, 0, 3);
             copyInt("player_cache_" + i, key(i, "play_cache"), 0, 0, 4);
+            copyBool(key(i, "preload"), PreloadSetting.isEnabled());
+            copyInt(key(i, "preload_threads"), key(i, "preload_threads"), PreloadSetting.getThreads(), 1, 4);
+            copyInt(key(i, "preload_size"), key(i, "preload_size"), PreloadSetting.getSizeMb(), 128, 32768);
+            copyInt(key(i, "preload_time"), key(i, "preload_time"), PreloadSetting.getTimeSeconds(), 20, 120);
+            copyInt(key(i, "preload_ahead"), key(i, "preload_ahead"), 300, 0, 3600);
+            copyInt(key(i, "preload_pause"), key(i, "preload_pause"), 2, 1, 2);
         }
         Prefers.put(KEY_MIGRATED, true);
+    }
+
+    private static void copyBool(String key, boolean fallback) {
+        if (!Prefers.getPrefers().contains(key)) Prefers.put(key, fallback);
     }
 
     private static void copyInt(String oldKey, String newKey, int fallback, int min, int max) {
