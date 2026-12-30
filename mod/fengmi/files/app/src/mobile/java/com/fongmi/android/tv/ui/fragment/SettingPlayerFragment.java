@@ -156,8 +156,7 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
         PlayerKernelDialog.show(this, FengmiPlayerSetting.getPlayer(), which -> {
             mBinding.kernelText.setText(kernel[which]);
             FengmiPlayerSetting.putPlayer(which);
-            setMpvRows();
-            setPerformanceText();
+            refreshKernelRows();
         });
     }
 
@@ -166,6 +165,20 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
             mBinding.scaleText.setText(scale[which]);
             FengmiPlayerSetting.putScale(which);
         });
+    }
+
+    private void refreshKernelRows() {
+        mBinding.aacText.setText(getSwitch(FengmiPlayerSetting.isPreferAAC()));
+        mBinding.bufferText.setText(String.valueOf(FengmiPlayerSetting.getBuffer()));
+        mBinding.bufferBytesText.setText(bufferBytes[FengmiPlayerSetting.getBufferBytesOption()]);
+        mBinding.backBufferText.setText(backBuffer[FengmiPlayerSetting.getBackBufferOption()]);
+        mBinding.playCacheText.setText(playCache[FengmiPlayerSetting.getPlayCacheOption()]);
+        setPreloadText();
+        mBinding.audioDecodeText.setText(getSwitch(FengmiPlayerSetting.isAudioPrefer()));
+        mBinding.audioPassThroughText.setText(getSwitch(FengmiPlayerSetting.isAudioPassThrough()));
+        mBinding.videoDecodeText.setText(getSwitch(FengmiPlayerSetting.isVideoPrefer()));
+        setMpvRows();
+        setPerformanceText();
     }
 
     private void setMpvRows() {
