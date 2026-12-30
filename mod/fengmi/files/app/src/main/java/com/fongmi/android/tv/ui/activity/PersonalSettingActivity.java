@@ -51,6 +51,7 @@ public class PersonalSettingActivity extends BaseActivity {
         bind(binding.dialogSort, binding.dialogSortText, PersonalSettings.SITE_HEALTH_DIALOG_SORT, true);
         bind(binding.driveCheck, binding.driveCheckText, PersonalSettings.DRIVE_CHECK, true);
         bind(binding.episodeHistory, binding.episodeHistoryText, PersonalSettings.EPISODE_HISTORY, true);
+        bind(binding.playBackToDetail, binding.playBackToDetailText, PersonalSettings.PLAY_BACK_TO_DETAIL, true);
         binding.globalHistory.setOnClickListener(v -> showGlobalHistory());
         // 调试日志：单开关，开启时弹出调试日志窗（鱼壳行为）
         binding.debugLog.setOnClickListener(v -> {
