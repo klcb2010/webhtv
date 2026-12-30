@@ -32,10 +32,15 @@ public class PreloadSetting {
     public static int getTimeSeconds() { return KernelPerformanceSetting.getPreloadTimeSeconds(engine()); }
     public static void putTimeSeconds(int value) { KernelPerformanceSetting.putPreloadTimeSeconds(engine(), value); }
     public static long getDurationMs() { return getTimeSeconds() * 1000L; }
+    /**
+     * Media3 DiskPreloadManager exposes one duration limit. Use the fish-shell
+     * ahead window as that limit; zero means preload through the end of media.
+     * The independent chunk-duration preference is retained for runtimes that
+     * support separate chunk and ahead targets.
+     */
     public static long getEffectiveDurationMs() {
         int aheadSeconds = getAheadSeconds();
-        if (aheadSeconds <= 0) return getDurationMs();
-        return Math.min(getDurationMs(), aheadSeconds * 1000L);
+        return aheadSeconds <= 0 ? Long.MAX_VALUE : aheadSeconds * 1000L;
     }
     public static int getAheadSeconds() { return KernelPerformanceSetting.getPreloadAheadSeconds(engine()); }
     public static int getPausePolicy() { return KernelPerformanceSetting.getPausePreloadPolicy(engine()); }
