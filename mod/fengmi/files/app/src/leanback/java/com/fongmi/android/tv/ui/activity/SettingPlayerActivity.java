@@ -36,6 +36,8 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
 
     private ActivitySettingPlayerBinding mBinding;
     private DecimalFormat format;
+    private String[] background;
+    private String[] padLiveMode;
     private String[] backBuffer;
     private String[] bufferBytes;
     private String[] caption;
@@ -67,6 +69,7 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         mBinding.uaText.setText(Setting.getUa());
         mBinding.aacText.setText(getSwitch(FengmiPlayerSetting.isPreferAAC()));
         mBinding.tunnelText.setText(getSwitch(FengmiPlayerSetting.isTunnel()));
+        mBinding.padLiveText.setText((padLiveMode = ResUtil.getStringArray(R.array.select_pad_live_mode))[FengmiPlayerSetting.getPadLiveMode()]);
         setPerformanceText();
         setPlayerButtonsText();
         mBinding.adblockText.setText(getSwitch(Setting.isAdblock()));
@@ -78,7 +81,7 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         setPreloadText();
         mBinding.autoPlayText.setText(getSwitch(FengmiPlayerSetting.isAutoPlay()));
         mBinding.autoChangeText.setText(getSwitch(FengmiPlayerSetting.isAutoChange()));
-        mBinding.backgroundText.setText(getSwitch(FengmiPlayerSetting.isBackgroundOn()));
+        mBinding.backgroundText.setText((background = ResUtil.getStringArray(R.array.select_background))[FengmiPlayerSetting.getBackground()]);
         mBinding.audioDecodeText.setText(getSwitch(FengmiPlayerSetting.isAudioPrefer()));
         mBinding.audioPassThroughText.setText(getSwitch(FengmiPlayerSetting.isAudioPassThrough()));
         mBinding.videoDecodeText.setText(getSwitch(FengmiPlayerSetting.isVideoPrefer()));
@@ -104,6 +107,7 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         });
         mBinding.osd.setOnClickListener(this::onOsd);
         mBinding.playerButtons.setOnClickListener(view -> PlayerButtonConfigDialog.show(this, this::setPlayerButtonsText));
+        mBinding.padLive.setOnClickListener(this::setPadLiveMode);
         mBinding.speed.setOnClickListener(this::onSpeed);
         mBinding.buffer.setOnClickListener(this::onBuffer);
         mBinding.bufferBytes.setOnClickListener(this::setBufferBytes);
@@ -436,8 +440,15 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         setPerformanceText();
     }
 
+    private void setPadLiveMode(View view) {
+        int index = (FengmiPlayerSetting.getPadLiveMode() + 1) % padLiveMode.length;
+        FengmiPlayerSetting.putPadLiveMode(index);
+        mBinding.padLiveText.setText(padLiveMode[index]);
+    }
+
     private void onBackground(View view) {
-        FengmiPlayerSetting.putBackground(FengmiPlayerSetting.isBackgroundOn() ? 0 : 1);
-        mBinding.backgroundText.setText(getSwitch(FengmiPlayerSetting.isBackgroundOn()));
+        int index = (FengmiPlayerSetting.getBackground() + 1) % background.length;
+        FengmiPlayerSetting.putBackground(index);
+        mBinding.backgroundText.setText(background[index]);
     }
 }
