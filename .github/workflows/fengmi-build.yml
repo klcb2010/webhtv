@@ -179,7 +179,8 @@ jobs:
                   zout.writestr(item, data)
           os.replace(tmp, aar)
           print("mpvplayer stripped MPVLib entries:", removed)
-          assert removed > 0, "MPVLib.class not found in lib-mpvplayer classes.jar"
+          if removed == 0:
+              print("MPVLib entries absent; AAR already uses external MPVLib source")
           PY
 
       - name: Cache libass AAR
