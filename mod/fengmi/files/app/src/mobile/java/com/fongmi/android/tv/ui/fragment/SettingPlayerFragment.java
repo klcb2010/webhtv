@@ -168,6 +168,14 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
         });
     }
 
+    private void setMpvRows() {
+        boolean visible = FengmiPlayerSetting.getPlayer() == FengmiPlayerSetting.MPV;
+        mBinding.mpvConfig.setVisibility(visible ? View.VISIBLE : View.GONE);
+        mBinding.blurayMenu.setVisibility(visible ? View.VISIBLE : View.GONE);
+        mBinding.mpvConfigText.setText(getString(R.string.player_mpv_conf));
+        mBinding.blurayMenuText.setText(getSwitch(FengmiPlayerSetting.isBlurayMenu()));
+    }
+
     private void onOsd(View view) {
         PlayerOsdDialog.show(this, osd, getOsdChecked(), checked -> {
             setOsdChecked(checked);

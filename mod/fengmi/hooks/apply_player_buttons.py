@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fengmi: wire fish-shell configurable playback action order/visibility into 5.8.9."""
+"""Fengmi: configurable playback action order/visibility on mobile and TV."""
 from pathlib import Path
 import sys
 
@@ -37,6 +37,17 @@ def patch_layout(flavor, path):
         if text.count(anchor) != 1:
             raise SystemExit("[player-buttons] mobile prev/next anchor mismatch")
         text = text.replace(anchor, buttons + anchor, 1)
+    if flavor == "leanback" and 'android:id="@+id/episodes"' not in text:
+        anchor = '        <com.google.android.material.textview.MaterialTextView\n            android:id="@+id/next"'
+        button = '''        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/episodes"
+            style="@style/Control"
+            android:text="@string/detail_episode" />
+
+'''
+        if text.count(anchor) != 1:
+            raise SystemExit("[player-buttons] leanback episodes anchor mismatch")
+        text = text.replace(anchor, button + anchor, 1)
     path.write_text(text, encoding="utf-8")
 
 def patch_activity(flavor, path):
@@ -51,12 +62,10 @@ def patch_activity(flavor, path):
         if text.count(import_anchor) != 1:
             raise SystemExit(f"[player-buttons] import anchor mismatch: {flavor}")
         text = text.replace(import_anchor, imports + import_anchor, 1)
-
     setup = "        PlayerEngineDialog.setText(mBinding.control.action.player);\n"
     if text.count(setup) != 1:
         raise SystemExit(f"[player-buttons] setup anchor mismatch: {flavor}")
     text = text.replace(setup, setup + "        applyFengmiPlayerButtonOrder(); // " + MARK + "\n", 1)
-
     click = "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());\n"
     extra = ("        mBinding.control.action.player.setOnLongClickListener(view -> {\n"
              "            PlayerButtonConfigDialog.show(this, this::applyFengmiPlayerButtonOrder);\n"
@@ -65,18 +74,17 @@ def patch_activity(flavor, path):
     if text.count(click) != 1:
         raise SystemExit(f"[player-buttons] player click anchor mismatch: {flavor}")
     text = text.replace(click, click + extra, 1)
-
     if flavor == "mobile":
-        anchor = "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());\n"
-        listeners = ("        mBinding.control.action.prev.setOnClickListener(view -> checkPrev());\n"
-                     "        mBinding.control.action.next.setOnClickListener(view -> checkNext());\n")
-        text = text.replace(anchor, anchor + listeners, 1)
-
+        text = text.replace(click, click +
+            "        mBinding.control.action.prev.setOnClickListener(view -> checkPrev());\n"
+            "        mBinding.control.action.next.setOnClickListener(view -> checkNext());\n", 1)
+    else:
+        text = text.replace(click, click +
+            "        mBinding.control.action.episodes.setOnClickListener(view -> { hideControl(); mBinding.episode.requestFocus(); });\n", 1)
     show = "        mBinding.control.getRoot().setVisibility(View.VISIBLE);\n"
     if text.count(show) != 1:
         raise SystemExit(f"[player-buttons] show anchor mismatch: {flavor}")
     text = text.replace(show, "        applyFengmiPlayerButtonOrder();\n" + show, 1)
-
     helper = '''
     private void applyFengmiPlayerButtonOrder() {
         java.util.Map<String, android.view.View> buttons = new java.util.LinkedHashMap<>();

@@ -9,9 +9,11 @@ import com.github.catvod.utils.Prefers;
 public final class FengmiPlayerSetting {
     public static final int EXO = PlayerSetting.ENGINE_EXO;
     public static final int MPV = PlayerSetting.ENGINE_MPV;
+    public static final int IJK = 2;
     private FengmiPlayerSetting() {}
 
     public static int getPlayer() { return PlayerSetting.getEngine(); }
+    public static int getEngineCount() { return PlayerSetting.getEngineCount(); }
     public static void putPlayer(int value) { PlayerSetting.putEngine(sanitizePlayer(value)); }
     public static int sanitizePlayer(int value) { return Math.max(0, Math.min(value, PlayerSetting.getEngineCount() - 1)); }
     public static boolean isPlayer(int value) { return value >= 0 && value < PlayerSetting.getEngineCount(); }
