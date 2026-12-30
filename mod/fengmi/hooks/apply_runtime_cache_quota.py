@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wire the selected preload quota into the live Media3 disk cache."""
+"""Wire the selected per-engine playback-cache quota into the Media3 disk cache."""
 from __future__ import annotations
 
 import sys
@@ -25,14 +25,9 @@ def main() -> None:
     source = TARGET.read_text(encoding="utf-8")
     source = replace_once(
         source,
-        "import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;\n",
-        "import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;\n",
-        "evictor import",
-    ) if "import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;" in source else replace_once(
-        source,
-        "import androidx.media3.datasource.cache.CacheDataSource;\n",
-        "import androidx.media3.datasource.cache.CacheDataSource;\nimport androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;\n",
-        "evictor import",
+        "import com.fongmi.android.tv.setting.PreloadSetting;\n",
+        "import com.fongmi.android.tv.setting.KernelPerformanceSetting;\nimport com.fongmi.android.tv.setting.PlayerSetting;\nimport com.fongmi.android.tv.setting.PreloadSetting;\n",
+        "playback cache setting imports",
     )
     source = replace_once(
         source,
@@ -51,7 +46,13 @@ def main() -> None:
         """    public static synchronized Cache getCache() {
         if (cache != null) return cache;
         File dir = Path.exoCache();
-        cacheLimit = PreloadSetting.getSizeBytes();
+        cacheLimit = switch (KernelPerformanceSetting.getPlayCacheOption(PlayerSetting.ENGINE_EXO)) {
+            case 1 -> 256L * 1024 * 1024;
+            case 2 -> 512L * 1024 * 1024;
+            case 3 -> 1024L * 1024 * 1024;
+            case 4 -> 2L * 1024 * 1024 * 1024;
+            default -> 128L * 1024 * 1024;
+        };
         evictor = new LeastRecentlyUsedCacheEvictor(getMaxCacheSize(dir, cacheLimit));
         return cache = new SimpleCache(dir, evictor, getDatabaseProvider());
     }
@@ -71,7 +72,7 @@ def main() -> None:
         "cache size parameter",
     )
     TARGET.write_text(source, encoding="utf-8")
-    print("[fengmi] runtime cache quota now updates the active Media3 cache evictor")
+    print("[fengmi] per-engine playback-cache quota is wired into Media3 cache creation")
 
 if __name__ == "__main__":
     main()
