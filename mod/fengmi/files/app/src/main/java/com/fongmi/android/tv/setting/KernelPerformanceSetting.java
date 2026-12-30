@@ -30,7 +30,7 @@ public final class KernelPerformanceSetting {
             copyBool(key(i, "preload"), Prefers.getBoolean("preload"));
             copyBool(key(i, "audio_pass_through"), Prefers.getBoolean("output_audio_pass_through", true));
             copyBool(key(i, "prefer_aac"), Prefers.getBoolean("output_prefer_aac", false));
-            copyInt("preload_threads", key(i, "preload_threads"), Prefers.getInt("preload_threads", PreloadSetting.MIN_THREADS), 1, 4);
+            copyInt("preload_threads", key(i, "preload_threads"), Prefers.getInt("preload_threads", PreloadSetting.MIN_THREADS), 1, 10);
             copyInt("preload_size", key(i, "preload_size"), Prefers.getInt("preload_size", PreloadSetting.MIN_SIZE_MB), 128, 32768);
             copyInt("preload_time", key(i, "preload_time"), Prefers.getInt("preload_time", FengmiPreloadSetting.DEFAULT_TIME_SECONDS), 20, 120);
             copyInt("player_preload_ahead", key(i, "preload_ahead"), 300, 0, 3600);
@@ -91,11 +91,11 @@ public final class KernelPerformanceSetting {
     }
     public static int getPreloadThreads(int engine) {
         ensureMigrated();
-        return clamp(Prefers.getInt(key(engine, "preload_threads"), PreloadSetting.MIN_THREADS), 1, 4);
+        return clamp(Prefers.getInt(key(engine, "preload_threads"), PreloadSetting.MIN_THREADS), 1, 10);
     }
     public static void putPreloadThreads(int engine, int value) {
         ensureMigrated();
-        Prefers.put(key(engine, "preload_threads"), clamp(value, 1, 4));
+        Prefers.put(key(engine, "preload_threads"), clamp(value, 1, 10));
     }
     public static int getPreloadSizeMb(int engine) {
         ensureMigrated();
