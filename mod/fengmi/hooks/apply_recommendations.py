@@ -785,6 +785,11 @@ for rel in [
     "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
     "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
 ]:
-    patch(rel, patch_activity)
+    path = ROOT / rel
+    old_text = path.read_text(encoding="utf-8")
+    new_text = patch_activity(rel)
+    if new_text != old_text:
+        path.write_text(new_text, encoding="utf-8")
+        print("[recommend] patched", rel)
 
 print("[recommend] Douban/AI recommendation hook applied")
