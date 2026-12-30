@@ -21,6 +21,7 @@ public final class KernelPerformanceSetting {
     private static synchronized void ensureMigrated() {
         if (Prefers.getBoolean(KEY_MIGRATED)) return;
         for (int i = 0; i < PlayerSetting.getEngineCount(); i++) {
+            copyInt("buffer", key(i, "buffer"), PlayerSetting.getBuffer(), 1, 10);
             copyInt("player_buffer_bytes_" + i, key(i, "buffer_bytes"), 0, 0, 3);
             copyInt("player_back_buffer_" + i, key(i, "back_buffer"), 0, 0, 3);
             copyInt("player_cache_" + i, key(i, "play_cache"), 0, 0, 4);
@@ -30,8 +31,8 @@ public final class KernelPerformanceSetting {
             copyInt(key(i, "preload_threads"), key(i, "preload_threads"), PreloadSetting.getThreads(), 1, 4);
             copyInt(key(i, "preload_size"), key(i, "preload_size"), PreloadSetting.getSizeMb(), 128, 32768);
             copyInt(key(i, "preload_time"), key(i, "preload_time"), PreloadSetting.getTimeSeconds(), 20, 120);
-            copyInt(key(i, "preload_ahead"), key(i, "preload_ahead"), 300, 0, 3600);
-            copyInt(key(i, "preload_pause"), key(i, "preload_pause"), 2, 1, 2);
+            copyInt("player_preload_ahead", key(i, "preload_ahead"), 300, 0, 3600);
+            copyInt("player_preload_pause", key(i, "preload_pause"), 2, 1, 2);
         }
         Prefers.put(KEY_MIGRATED, true);
     }
@@ -48,7 +49,7 @@ public final class KernelPerformanceSetting {
 
     public static int getBuffer(int engine) {
         ensureMigrated();
-        return clamp(Prefers.getInt(key(engine, "buffer"), 3), 1, 10);
+        return clamp(Prefers.getInt(key(engine, "buffer"), 1), 1, 10);
     }
     public static void putBuffer(int engine, int value) {
         ensureMigrated();
