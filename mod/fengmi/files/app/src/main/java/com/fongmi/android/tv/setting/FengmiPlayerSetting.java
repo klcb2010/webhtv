@@ -14,7 +14,13 @@ public final class FengmiPlayerSetting {
 
     public static int getPlayer() { return PlayerSetting.getEngine(); }
     public static int getEngineCount() { return PlayerSetting.getEngineCount(); }
-    public static void putPlayer(int value) { PlayerSetting.putEngine(sanitizePlayer(value)); FengmiPreloadSetting.applyCurrentEngineToRuntime(); }
+    public static void putPlayer(int value) { PlayerSetting.putEngine(sanitizePlayer(value)); applyCurrentEngineToRuntime(); }
+
+    public static void applyCurrentEngineToRuntime() {
+        OutputSetting.putAudioPassThrough(KernelPerformanceSetting.isAudioPassThrough(getPlayer()));
+        OutputSetting.putPreferAAC(KernelPerformanceSetting.isPreferAac(getPlayer()));
+        FengmiPreloadSetting.applyCurrentEngineToRuntime();
+    }
     public static int sanitizePlayer(int value) { return Math.max(0, Math.min(value, PlayerSetting.getEngineCount() - 1)); }
     public static boolean isPlayer(int value) { return value >= 0 && value < PlayerSetting.getEngineCount(); }
 
@@ -57,10 +63,10 @@ public final class FengmiPlayerSetting {
     public static void putRender(int value) { OutputSetting.putRender(value); }
     public static boolean isTunnel() { return OutputSetting.isTunnel(); }
     public static void putTunnel(boolean value) { OutputSetting.putTunnel(value); }
-    public static boolean isAudioPassThrough() { return OutputSetting.isAudioPassThrough(); }
-    public static void putAudioPassThrough(boolean value) { OutputSetting.putAudioPassThrough(value); }
-    public static boolean isPreferAAC() { return OutputSetting.isPreferAAC(); }
-    public static void putPreferAAC(boolean value) { OutputSetting.putPreferAAC(value); }
+    public static boolean isAudioPassThrough() { return KernelPerformanceSetting.isAudioPassThrough(getPlayer()); }
+    public static void putAudioPassThrough(boolean value) { KernelPerformanceSetting.putAudioPassThrough(getPlayer(), value); OutputSetting.putAudioPassThrough(value); }
+    public static boolean isPreferAAC() { return KernelPerformanceSetting.isPreferAac(getPlayer()); }
+    public static void putPreferAAC(boolean value) { KernelPerformanceSetting.putPreferAac(getPlayer(), value); OutputSetting.putPreferAAC(value); }
 
     public static boolean isAudioPrefer() { return PlayerSetting.getDecoderMode(getPlayer(), C.TRACK_TYPE_AUDIO) == DecoderMode.SOFTWARE; }
     public static void putAudioPrefer(boolean value) { PlayerSetting.putDecoderMode(getPlayer(), C.TRACK_TYPE_AUDIO, value ? DecoderMode.SOFTWARE : DecoderMode.AUTO); }
