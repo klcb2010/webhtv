@@ -14,7 +14,7 @@ public final class FengmiPlayerSetting {
 
     public static int getPlayer() { return PlayerSetting.getEngine(); }
     public static int getEngineCount() { return PlayerSetting.getEngineCount(); }
-    public static void putPlayer(int value) { PlayerSetting.putEngine(sanitizePlayer(value)); }
+    public static void putPlayer(int value) { PlayerSetting.putEngine(sanitizePlayer(value)); FengmiPreloadSetting.applyCurrentEngineToRuntime(); }
     public static int sanitizePlayer(int value) { return Math.max(0, Math.min(value, PlayerSetting.getEngineCount() - 1)); }
     public static boolean isPlayer(int value) { return value >= 0 && value < PlayerSetting.getEngineCount(); }
 
@@ -23,16 +23,16 @@ public final class FengmiPlayerSetting {
     public static int getBackground() { return PlayerSetting.getBackground(); }
     public static void putBackground(int value) { PlayerSetting.putBackground(value); }
     public static boolean isBackgroundOn() { return PlayerSetting.isBackgroundOn(); }
-    public static int getBuffer() { return PlayerSetting.getBuffer(); }
-    public static void putBuffer(int value) { PlayerSetting.putBuffer(value); }
+    public static int getBuffer() { return KernelPerformanceSetting.getBuffer(getPlayer()); }
+    public static void putBuffer(int value) { KernelPerformanceSetting.putBuffer(getPlayer(), value); PlayerSetting.putBuffer(value); }
 
     private static String engineKey(String key) { return key + "_" + getPlayer(); }
-    public static int getBufferBytesOption() { return Math.max(0, Math.min(3, Prefers.getInt(engineKey("player_buffer_bytes"), 0))); }
-    public static void putBufferBytesOption(int value) { Prefers.put(engineKey("player_buffer_bytes"), Math.max(0, Math.min(3, value))); }
-    public static int getBackBufferOption() { return Math.max(0, Math.min(3, Prefers.getInt(engineKey("player_back_buffer"), 0))); }
-    public static void putBackBufferOption(int value) { Prefers.put(engineKey("player_back_buffer"), Math.max(0, Math.min(3, value))); }
-    public static int getPlayCacheOption() { return Math.max(0, Math.min(4, Prefers.getInt(engineKey("player_cache"), 0))); }
-    public static void putPlayCacheOption(int value) { Prefers.put(engineKey("player_cache"), Math.max(0, Math.min(4, value))); }
+    public static int getBufferBytesOption() { return KernelPerformanceSetting.getBufferBytesOption(getPlayer()); }
+    public static void putBufferBytesOption(int value) { KernelPerformanceSetting.putBufferBytesOption(getPlayer(), value); }
+    public static int getBackBufferOption() { return KernelPerformanceSetting.getBackBufferOption(getPlayer()); }
+    public static void putBackBufferOption(int value) { KernelPerformanceSetting.putBackBufferOption(getPlayer(), value); }
+    public static int getPlayCacheOption() { return KernelPerformanceSetting.getPlayCacheOption(getPlayer()); }
+    public static void putPlayCacheOption(int value) { KernelPerformanceSetting.putPlayCacheOption(getPlayer(), value); }
 
     public static boolean isAutoPlay() { return Prefers.getBoolean("player_auto_play", true); }
     public static void putAutoPlay(boolean value) { Prefers.put("player_auto_play", value); }
