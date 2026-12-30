@@ -59,7 +59,7 @@ def patch_activity(flavor: str, path: Path) -> None:
         if text.count(anchor_import) != 1:
             raise SystemExit(f"[fengmi] screenshot import anchor mismatch: {flavor}")
         text = text.replace(anchor_import, anchor_import + imp, 1)
-    anchor = "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());\n"
+    anchor = "        mBinding.control.action.decoder.setOnClickListener(view -> onDecoder());\n"
     listener = '''        mBinding.control.action.screenshot.setOnClickListener(view ->
                 PlaybackScreenshot.capture(this, mBinding.player, new PlaybackScreenshot.Callback() {
                     @Override public void onSuccess() {
