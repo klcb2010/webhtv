@@ -13,7 +13,7 @@ public class PreloadSetting {
     public static final int MAX_TIME_SECONDS = 120;
     public static final int STEP_TIME_SECONDS = 10;
 
-    public static boolean isEnabled() { return Prefers.getBoolean("preload"); }
+    public static boolean isEnabled() { return KernelPerformanceSetting.isPreload(FengmiPlayerSetting.getPlayer()); }
     public static void putEnabled(boolean preload) { Prefers.put("preload", preload); }
     public static boolean isNextEpisodeEnabled() { return Prefers.getBoolean("preload_next_episode"); }
     public static void putNextEpisodeEnabled(boolean enabled) { Prefers.put("preload_next_episode", enabled); }
@@ -35,7 +35,7 @@ public class PreloadSetting {
     public static void putSizeMb(int size) {
         Prefers.put("preload_size", Math.clamp(size, MIN_SIZE_MB, MAX_SIZE_MB));
     }
-    public static long getSizeBytes() { return getSizeMb() * 1024L * 1024L; }
+    public static long getSizeBytes() { return KernelPerformanceSetting.getPreloadSizeMb(FengmiPlayerSetting.getPlayer()) * 1024L * 1024L; }
     public static int getTimeSeconds() {
         int seconds = Math.clamp(Prefers.getInt("preload_time", MAX_TIME_SECONDS), MIN_TIME_SECONDS, MAX_TIME_SECONDS);
         return Math.clamp(MIN_TIME_SECONDS + (long) Math.round((float) (seconds - MIN_TIME_SECONDS) / STEP_TIME_SECONDS) * STEP_TIME_SECONDS, MIN_TIME_SECONDS, MAX_TIME_SECONDS);
@@ -43,5 +43,5 @@ public class PreloadSetting {
     public static void putTimeSeconds(int seconds) {
         Prefers.put("preload_time", Math.clamp(seconds, MIN_TIME_SECONDS, MAX_TIME_SECONDS));
     }
-    public static long getDurationMs() { return getTimeSeconds() * 1000L; }
+    public static long getDurationMs() { return KernelPerformanceSetting.getPreloadTimeSeconds(FengmiPlayerSetting.getPlayer()) * 1000L; }\n    public static int getAheadSeconds() { return KernelPerformanceSetting.getPreloadAheadSeconds(FengmiPlayerSetting.getPlayer()); }\n    public static int getPausePolicy() { return KernelPerformanceSetting.getPausePreloadPolicy(FengmiPlayerSetting.getPlayer()); }
 }
