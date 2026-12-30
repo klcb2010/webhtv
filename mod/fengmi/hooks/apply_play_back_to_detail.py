@@ -147,7 +147,12 @@ def main():
         "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
     ):
         path, text = read(rel)
+        setting_import = "import com.fongmi.android.tv.setting.Setting;\n"
+        if setting_import not in text:
+            anchor_import = "import com.fongmi.android.tv.R;\n"
+            text = once(text, anchor_import, anchor_import + setting_import, rel + " Setting import")
         if MARK in text:
+            path.write_text(text, encoding="utf-8")
             continue
         old = "        } else if (isFullscreen() && !isLock()) {\n            exitFullscreen();"
         if old not in text:
