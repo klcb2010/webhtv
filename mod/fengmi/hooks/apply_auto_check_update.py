@@ -75,7 +75,7 @@ def add_home(source: str, flavor: str) -> str:
 """
     if source.count(anchor) != 1:
         raise SystemExit(f"[auto-check-update] {flavor} startup anchor mismatch")
-    source = source.replace(anchor, anchor + "        scheduleAutoCheckUpdate(); // " + MARK + "\\n", 1)
+    source = source.replace(anchor, anchor + "        scheduleAutoCheckUpdate(); // " + MARK + "\n", 1)
     method = """
     private void scheduleAutoCheckUpdate() {
         try {
