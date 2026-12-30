@@ -456,4 +456,13 @@ public class Setting {
     public static void putHomeEnterLive(boolean value) {
         Prefers.put("home_enter_live", value);
     }
+    /** 自动检查更新：仅在常规更新检查关闭时作为补充检查。 */
+    public static boolean isAutoCheckUpdate() {
+        return Prefers.getBoolean("auto_check_update", false);
+    }
+
+    public static void putAutoCheckUpdate(boolean value) {
+        Prefers.put("auto_check_update", value);
+    }
+
 }

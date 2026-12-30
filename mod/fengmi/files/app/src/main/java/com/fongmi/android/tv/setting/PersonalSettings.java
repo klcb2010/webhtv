@@ -15,6 +15,7 @@ public final class PersonalSettings {
     public static final String LOGIN_STATE_SYNC = "login_state_sync";
     public static final String EPISODE_HISTORY = "episode_history";
     public static final String PLAY_BACK_TO_DETAIL = "play_back_to_detail";
+    public static final String AUTO_CHECK_UPDATE = "auto_check_update";
     public static final String HOME_ENTER_LIVE = "home_enter_live";
 
     private PersonalSettings() {
