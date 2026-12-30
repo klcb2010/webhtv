@@ -115,7 +115,7 @@ public final class CspWarmupDialog {
         CharSequence[] labels = new CharSequence[sites.size()];
         boolean[] checked = checkedSites(sites);
         for (int i = 0; i < sites.size(); i++) labels[i] = siteLabel(sites.get(i));
-        ChoiceDialog.showMulti(manager, context.getString(R.string.setting_csp_warmup_select_site), labels, checked, (which, state) -> itemEnabled(sites, which, state), result -> {
+        ChoiceDialog.showMulti(manager, context.getString(R.string.setting_csp_warmup_select_site), labels, checked, result -> {
             List<String> keys = selectedKeys(sites, result);
             if (keys.isEmpty()) {
                 Notify.show(R.string.setting_csp_warmup_select_required);
