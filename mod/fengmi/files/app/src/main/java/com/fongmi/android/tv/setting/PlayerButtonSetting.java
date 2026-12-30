@@ -40,17 +40,19 @@ public class PlayerButtonSetting {
     public static final String EPISODES = "episodes";
     public static final String FULLSCREEN = "fullscreen";
     public static final String CHANGE = "change";
+    public static final String REPLAY = "replay";
+    public static final String EDITION = "edition";
+    public static final String DISC_MENU = "disc_menu";
 
     private static final String ORDER = "player_button_order";
     private static final String HIDDEN = "player_button_hidden";
     private static final List<Item> DEFAULT = List.of(
             new Item(PLAYER, R.string.play_exo),
             new Item(DECODE, R.string.play_decode),
-            new Item(PLAY_PARAMS, R.string.play_params),
-            new Item(CODEC_CAPABILITY, R.string.codec_capability_short),
             new Item(SPEED, R.string.play_speed),
             new Item(SCALE, R.string.play_scale),
             new Item(RESET, R.string.play_reset),
+            new Item(REPLAY, R.string.play_replay),
             new Item(REPEAT, R.string.play_repeat),
             new Item(TEXT, R.string.play_track_text),
             new Item(AUDIO, R.string.play_track_audio),
@@ -62,8 +64,9 @@ public class PlayerButtonSetting {
             new Item(PREV, R.string.play_prev),
             new Item(NEXT, R.string.play_next),
             new Item(EPISODES, R.string.play_episodes),
-            new Item(FULLSCREEN, R.string.play_fullscreen),
-            new Item(CHANGE, R.string.play_change));
+            new Item(CHANGE, R.string.play_change),
+            new Item(EDITION, R.string.play_edition),
+            new Item(DISC_MENU, R.string.play_disc_menu));
 
     public static List<Item> getItems() {
         List<Item> items = new ArrayList<>();
@@ -131,7 +134,8 @@ public class PlayerButtonSetting {
             if (view != null) ordered.add(view);
         }
         for (View view : ordered) if (view.getParent() == container) container.removeView(view);
-        for (View view : ordered) container.addView(view);
+        int index = 0;
+        for (View view : ordered) container.addView(view, index++);
         applyVisibility(views);
     }
 
