@@ -101,8 +101,14 @@ def main():
     ):
         path, text = read(rel)
         if 'android:id="@+id/playBackToDetail"' not in text:
-            anchor = '            <androidx.appcompat.widget.LinearLayoutCompat\n                android:id="@+id/background"'
-            text = once(text, anchor, row + anchor, rel + " row")
+            target = 'android:id="@+id/background"'
+            idx = text.find(target)
+            if idx < 0:
+                raise SystemExit(f"[play-back-to-detail] {rel}: background row anchor missing")
+            anchor_start = text.rfind('<androidx.appcompat.widget.LinearLayoutCompat', 0, idx)
+            if anchor_start < 0:
+                raise SystemExit(f"[play-back-to-detail] {rel}: background container missing")
+            text = text[:anchor_start] + row + text[anchor_start:]
             path.write_text(text, encoding="utf-8")
 
     for rel in (
