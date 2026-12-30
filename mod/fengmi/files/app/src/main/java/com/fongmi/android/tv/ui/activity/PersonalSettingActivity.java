@@ -10,6 +10,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ActivityPersonalSettingBinding;
 import com.fongmi.android.tv.fengmi.webdav.FengmiWebDavDialog;
 import com.fongmi.android.tv.setting.PersonalSettings;
