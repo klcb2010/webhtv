@@ -141,8 +141,9 @@ public final class PlayerButtonSetting {
 
         for (int i = 0; i < container.getChildCount(); i++) {
             View child = container.getChildAt(i);
-            if (child.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+            if (child.getLayoutParams() instanceof androidx.appcompat.widget.LinearLayoutCompat.LayoutParams) {
+                androidx.appcompat.widget.LinearLayoutCompat.LayoutParams lp =
+                        (androidx.appcompat.widget.LinearLayoutCompat.LayoutParams) child.getLayoutParams();
                 if (lp.width == 0 && lp.weight > 0) {
                     spacer = child;
                     insertAt = Math.min(insertAt, i);
