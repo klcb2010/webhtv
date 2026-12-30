@@ -720,6 +720,67 @@ def patch_activity(rel):
     text = text[:pos] + HOOK + "\n" + text[pos:]
     return text
 
+
+PANEL = """            <androidx.appcompat.widget.LinearLayoutCompat
+                android:id="@+id/aiRecommendPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/aiRecommendLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="24dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/ai_recommend_section"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+                <HorizontalScrollView
+                    android:id="@+id/aiRecommendScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:fillViewport="false"
+                    android:overScrollMode="never"
+                    android:paddingStart="24dp"
+                    android:paddingEnd="24dp"
+                    android:scrollbars="none">
+
+                    <androidx.appcompat.widget.LinearLayoutCompat
+                        android:id="@+id/aiRecommendList"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+            </androidx.appcompat.widget.LinearLayoutCompat>
+
+"""
+
+def patch_recommend_layout(rel, anchor):
+    path = ROOT / rel
+    text = path.read_text(encoding="utf-8")
+    if "aiRecommendPanel" in text:
+        print("[recommend] layout already patched", rel)
+        return
+    if text.count(anchor) != 1:
+        raise SystemExit("[recommend] layout anchor mismatch: " + rel)
+    path.write_text(text.replace(anchor, PANEL + anchor, 1), encoding="utf-8")
+    print("[recommend] layout patched", rel)
+
+patch_recommend_layout(
+    "app/src/mobile/res/layout/activity_video.xml",
+    '                    <com.google.android.material.textview.MaterialTextView\n                        android:id="@+id/quality_text"',
+)
+patch_recommend_layout(
+    "app/src/leanback/res/layout/activity_video.xml",
+    '            <androidx.leanback.widget.HorizontalGridView\n                android:id="@+id/quality"',
+)
+
 for rel in [
     "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
     "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
