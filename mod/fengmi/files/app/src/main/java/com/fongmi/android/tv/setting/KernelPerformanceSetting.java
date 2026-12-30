@@ -25,12 +25,14 @@ public final class KernelPerformanceSetting {
             copyInt("player_buffer_bytes_" + i, key(i, "buffer_bytes"), 0, 0, 3);
             copyInt("player_back_buffer_" + i, key(i, "back_buffer"), 0, 0, 3);
             copyInt("player_cache_" + i, key(i, "play_cache"), 0, 0, 4);
-            copyBool(key(i, "preload"), PreloadSetting.isEnabled());
-            copyBool(key(i, "audio_pass_through"), OutputSetting.isAudioPassThrough());
-            copyBool(key(i, "prefer_aac"), OutputSetting.isPreferAAC());
-            copyInt("preload_threads", key(i, "preload_threads"), PreloadSetting.getThreads(), 1, 4);
-            copyInt("preload_size", key(i, "preload_size"), PreloadSetting.getSizeMb(), 128, 32768);
-            copyInt("preload_time", key(i, "preload_time"), Prefers.getPrefers().contains("preload_time") ? PreloadSetting.getTimeSeconds() : FengmiPreloadSetting.DEFAULT_TIME_SECONDS, 20, 120);
+            // Read legacy global values directly here. Calling PreloadSetting getters from
+            // ensureMigrated() would re-enter this method before KEY_MIGRATED is set.
+            copyBool(key(i, "preload"), Prefers.getBoolean("preload"));
+            copyBool(key(i, "audio_pass_through"), Prefers.getBoolean("output_audio_pass_through", true));
+            copyBool(key(i, "prefer_aac"), Prefers.getBoolean("output_prefer_aac", false));
+            copyInt("preload_threads", key(i, "preload_threads"), Prefers.getInt("preload_threads", PreloadSetting.MIN_THREADS), 1, 4);
+            copyInt("preload_size", key(i, "preload_size"), Prefers.getInt("preload_size", PreloadSetting.MIN_SIZE_MB), 128, 32768);
+            copyInt("preload_time", key(i, "preload_time"), Prefers.getInt("preload_time", FengmiPreloadSetting.DEFAULT_TIME_SECONDS), 20, 120);
             copyInt("player_preload_ahead", key(i, "preload_ahead"), 300, 0, 3600);
             copyInt("player_preload_pause", key(i, "preload_pause"), 2, 1, 2);
         }
