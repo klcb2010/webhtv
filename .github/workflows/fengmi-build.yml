@@ -5,7 +5,7 @@ name: FengMi 5.8.9 Build (fengmi)
 #   Stage A2: compile the libass AAR (libmedia3ass.so) from FongMi/media@9dae39e9
 #   Stage B: full FongMi/TV 5.8.9 source (pinned 5bf18d6ae8b0) + those 20 AARs
 #   Stage C: apply mod/fengmi (rebrand -> com.fongmi.android.test / 蜂蜜测试,
-#            WebDAV sync entry, runtime-module signer skip, MPV per-engine audio/video decoder preferences)
+#            WebDAV sync entry, runtime-module signer skip, MPV per-engine audio/video decoder preferences, preload fallback recursion fix)
 #   Stage D: 4 release APKs (leanback/mobile x arm64-v8a/armeabi-v7a)
 #   Stage E: publish Release "fengmi-5.8.9-YYYYMMDD-HHMM"
 #   Cache: Stage A / A2 AARs are cached with actions/cache (keys pinned to the source SHAs),
