@@ -28,9 +28,9 @@ public final class KernelPerformanceSetting {
             copyBool(key(i, "preload"), PreloadSetting.isEnabled());
             copyBool(key(i, "audio_pass_through"), OutputSetting.isAudioPassThrough());
             copyBool(key(i, "prefer_aac"), OutputSetting.isPreferAAC());
-            copyInt(key(i, "preload_threads"), key(i, "preload_threads"), PreloadSetting.getThreads(), 1, 4);
-            copyInt(key(i, "preload_size"), key(i, "preload_size"), PreloadSetting.getSizeMb(), 128, 32768);
-            copyInt(key(i, "preload_time"), key(i, "preload_time"), PreloadSetting.getTimeSeconds(), 20, 120);
+            copyInt("preload_threads", key(i, "preload_threads"), PreloadSetting.getThreads(), 1, 4);
+            copyInt("preload_size", key(i, "preload_size"), PreloadSetting.getSizeMb(), 128, 32768);
+            copyInt("preload_time", key(i, "preload_time"), Prefers.getPrefers().contains("preload_time") ? PreloadSetting.getTimeSeconds() : FengmiPreloadSetting.DEFAULT_TIME_SECONDS, 20, 120);
             copyInt("player_preload_ahead", key(i, "preload_ahead"), 300, 0, 3600);
             copyInt("player_preload_pause", key(i, "preload_pause"), 2, 1, 2);
         }
@@ -89,7 +89,7 @@ public final class KernelPerformanceSetting {
     }
     public static int getPreloadThreads(int engine) {
         ensureMigrated();
-        return clamp(Prefers.getInt(key(engine, "preload_threads"), PreloadSetting.getThreads()), 1, 4);
+        return clamp(Prefers.getInt(key(engine, "preload_threads"), PreloadSetting.MIN_THREADS), 1, 4);
     }
     public static void putPreloadThreads(int engine, int value) {
         ensureMigrated();
@@ -97,7 +97,7 @@ public final class KernelPerformanceSetting {
     }
     public static int getPreloadSizeMb(int engine) {
         ensureMigrated();
-        return closestSize(Prefers.getInt(key(engine, "preload_size"), PreloadSetting.getSizeMb()));
+        return closestSize(Prefers.getInt(key(engine, "preload_size"), PreloadSetting.MIN_SIZE_MB));
     }
     public static void putPreloadSizeMb(int engine, int value) {
         ensureMigrated();
@@ -105,7 +105,7 @@ public final class KernelPerformanceSetting {
     }
     public static int getPreloadTimeSeconds(int engine) {
         ensureMigrated();
-        return clamp(Prefers.getInt(key(engine, "preload_time"), PreloadSetting.getTimeSeconds()), 20, 120);
+        return clamp(Prefers.getInt(key(engine, "preload_time"), FengmiPreloadSetting.DEFAULT_TIME_SECONDS), 20, 120);
     }
     public static void putPreloadTimeSeconds(int engine, int value) {
         ensureMigrated();
