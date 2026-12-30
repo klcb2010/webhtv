@@ -11,6 +11,7 @@ import com.github.catvod.utils.Task;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Runs the two-way WebDAV sync: download bundle, merge with local data,
@@ -19,6 +20,8 @@ import java.util.Locale;
 public final class FengmiWebDavEngine {
 
     public static final String FILE_NAME = "fengmi-sync.json";
+
+    private static final AtomicBoolean BUSY = new AtomicBoolean();
 
     public interface Listener {
         void onResult(boolean success, String message);
@@ -37,6 +40,10 @@ public final class FengmiWebDavEngine {
     }
 
     public static void sync(final Listener listener) {
+        if (!BUSY.compareAndSet(false, true)) {
+            if (listener != null) App.post(() -> listener.onResult(false, "正在同步"));
+            return;
+        }
         Task.execute(() -> {
             boolean ok;
             String message;
@@ -46,6 +53,8 @@ public final class FengmiWebDavEngine {
             } catch (Throwable e) {
                 message = e.getMessage() == null ? e.toString() : e.getMessage();
                 ok = false;
+            } finally {
+                BUSY.set(false);
             }
             final boolean resultOk = ok;
             final String resultMessage = message;
