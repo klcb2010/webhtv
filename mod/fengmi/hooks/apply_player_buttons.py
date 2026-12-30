@@ -42,7 +42,7 @@ def patch_layout(flavor, path):
         button = '''        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/episodes"
             style="@style/Control"
-            android:text="@string/detail_episode" />
+            android:text="@string/play_episodes" />
 
 '''
         if text.count(anchor) != 1:

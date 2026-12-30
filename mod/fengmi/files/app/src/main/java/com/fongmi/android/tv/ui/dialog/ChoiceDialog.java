@@ -1,7 +1,10 @@
 package com.fongmi.android.tv.ui.dialog;
 import android.app.Dialog;
 import android.os.Bundle;
+import android.view.View;
+import android.widget.ListView;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
@@ -12,7 +15,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 public final class ChoiceDialog {
  public interface OnChoice { void onSelected(int which); }
  public interface OnApply { void onApply(boolean[] checked); }
- public interface OnItemEnabled { void onItemEnabled(int which, boolean enabled); }
+ public interface OnItemEnabled { boolean isEnabled(int which, boolean[] checked); }
  private ChoiceDialog() {}
  public static void showSingle(Fragment f,int title,CharSequence[] items,int selected,OnChoice cb){single(f.requireActivity(),title,items,selected,cb,true);}
  public static void showSingle(FragmentActivity a,int title,CharSequence[] items,int selected,OnChoice cb){single(a,title,items,selected,cb,true);}
@@ -28,14 +31,25 @@ public final class ChoiceDialog {
  public static void showMulti(FragmentManager manager,CharSequence title,CharSequence[] items,boolean[] checked,OnItemEnabled itemEnabled,OnApply cb){
   MultiDialog dialog=new MultiDialog();dialog.title=title;dialog.items=items;dialog.checked=checked.clone();dialog.itemEnabled=itemEnabled;dialog.apply=cb;dialog.show(manager,"choice-multi");
  }
- private static class MultiDialog extends DialogFragment {
+ public static final class MultiDialog extends DialogFragment {
   CharSequence title; CharSequence[] items; boolean[] checked; OnItemEnabled itemEnabled; OnApply apply;
+  public MultiDialog() {}
   @NonNull @Override public Dialog onCreateDialog(Bundle state){
    boolean[] values=checked.clone();
-   return new MaterialAlertDialogBuilder(requireContext()).setTitle(title)
-    .setMultiChoiceItems(items,values,(d,w,on)->{values[w]=on;if(itemEnabled!=null)itemEnabled.onItemEnabled(w,on);})
+   AlertDialog dialog=new MaterialAlertDialogBuilder(requireContext()).setTitle(title)
+    .setMultiChoiceItems(items,values,(d,w,on)->{values[w]=on;updateEnabled((AlertDialog)d,values);})
     .setPositiveButton(R.string.dialog_positive,(d,w)->{if(apply!=null)apply.onApply(values);})
     .setNegativeButton(R.string.dialog_negative,null).create();
+   dialog.setOnShowListener(d->updateEnabled(dialog,values));
+   return dialog;
+  }
+  private void updateEnabled(AlertDialog dialog,boolean[] values){
+   if(itemEnabled==null)return;
+   ListView list=dialog.getListView();
+   for(int i=0;i<values.length;i++){
+    View child=list.getChildAt(i-list.getFirstVisiblePosition());
+    if(child!=null)child.setEnabled(itemEnabled.isEnabled(i,values));
+   }
   }
  }
 }
