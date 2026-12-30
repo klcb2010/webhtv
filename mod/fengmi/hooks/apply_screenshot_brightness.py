@@ -161,8 +161,7 @@ def patch_screenshot() -> None:
             try {
                 boolean mpv = false;
                 try {
-                    mpv = com.fongmi.android.tv.setting.PlayerSetting.getPlayer()
-                            == com.fongmi.android.tv.setting.PlayerSetting.MPV;
+                    mpv = com.fongmi.android.tv.setting.PlayerSetting.isMpv();
                 } catch (Throwable ignored) {}
                 adjusted = ScreenshotBrightness.apply(bitmap, mpv);
                 saved = savePng(activity, adjusted) != null;
