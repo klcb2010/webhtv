@@ -1,228 +1,192 @@
 package com.fongmi.android.tv.setting;
 
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
 
-import androidx.appcompat.app.AlertDialog;
-import androidx.fragment.app.FragmentActivity;
+import androidx.annotation.StringRes;
 
 import com.fongmi.android.tv.R;
 import com.github.catvod.utils.Prefers;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Long-press the player-kernel button to arrange and hide playback actions. */
-public final class PlayerButtonSetting {
+public class PlayerButtonSetting {
 
-    private static final String ORDER = "fengmi_player_button_order";
-    private static final String HIDDEN = "fengmi_player_button_hidden";
-    private static final List<Integer> IDS = Arrays.asList(
-            R.id.next, R.id.prev, R.id.parse, R.id.player, R.id.decoder, R.id.reset,
-            R.id.replay, R.id.repeat, R.id.speed, R.id.scale, R.id.text, R.id.audio,
-            R.id.video, R.id.danmaku, R.id.edition, R.id.chapter, R.id.disc_menu,
-            R.id.opening, R.id.ending, R.id.screenshot);
+    public static final String PLAYER = "player";
+    public static final String DECODE = "decode";
+    public static final String PLAY_PARAMS = "play_params";
+    public static final String CODEC_CAPABILITY = "codec_capability";
+    public static final String SPEED = "speed";
+    public static final String SCALE = "scale";
+    public static final String LUT = "lut";
+    public static final String KARAOKE = "karaoke";
+    public static final String RESET = "reset";
+    public static final String REPEAT = "repeat";
+    public static final String TEXT = "text";
+    public static final String AUDIO = "audio";
+    public static final String VIDEO = "video";
+    public static final String OPENING = "opening";
+    public static final String ENDING = "ending";
+    public static final String DANMAKU = "danmaku";
+    public static final String TITLE = "title";
+    public static final String PREV = "prev";
+    public static final String NEXT = "next";
+    public static final String EPISODES = "episodes";
+    public static final String FULLSCREEN = "fullscreen";
+    public static final String CHANGE = "change";
 
-    private PlayerButtonSetting() {
-    }
+    private static final String ORDER = "player_button_order";
+    private static final String HIDDEN = "player_button_hidden";
+    private static final List<Item> DEFAULT = List.of(
+            new Item(PLAYER, R.string.play_exo),
+            new Item(DECODE, R.string.play_decode),
+            new Item(PLAY_PARAMS, R.string.play_params),
+            new Item(CODEC_CAPABILITY, R.string.codec_capability_short),
+            new Item(SPEED, R.string.play_speed),
+            new Item(SCALE, R.string.play_scale),
+            new Item(RESET, R.string.play_reset),
+            new Item(REPEAT, R.string.play_repeat),
+            new Item(TEXT, R.string.play_track_text),
+            new Item(AUDIO, R.string.play_track_audio),
+            new Item(VIDEO, R.string.play_track_video),
+            new Item(OPENING, R.string.play_op),
+            new Item(ENDING, R.string.play_ed),
+            new Item(DANMAKU, R.string.danmaku),
+            new Item(TITLE, R.string.play_title),
+            new Item(PREV, R.string.play_prev),
+            new Item(NEXT, R.string.play_next),
+            new Item(EPISODES, R.string.play_episodes),
+            new Item(FULLSCREEN, R.string.play_fullscreen),
+            new Item(CHANGE, R.string.play_change));
 
-    public static void setup(View root) {
-        applyOrder(root);
-        applyHidden(root);
-    }
-
-    public static void applyHidden(View root) {
-        if (!(root instanceof ViewGroup)) return;
-        Set<Integer> hidden = getHidden();
-        for (int id : ids(root)) {
-            View view = root.findViewById(id);
-            if (view != null && hidden.contains(id)) view.setVisibility(View.GONE);
+    public static List<Item> getItems() {
+        List<Item> items = new ArrayList<>();
+        List<String> order = getOrder();
+        Set<String> hidden = getHidden();
+        for (String id : order) {
+            Item item = find(id);
+            if (item != null) items.add(item.withVisible(!hidden.contains(id)));
         }
+        return items;
     }
 
-    public static boolean show(FragmentActivity activity, View root) {
-        if (activity == null || root == null) return false;
-        AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle("播放控制栏自定义")
-                .setPositiveButton("完成", (d, which) -> applyOrder(root))
-                .create();
-        LinearLayout list = new LinearLayout(activity);
-        list.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (12 * activity.getResources().getDisplayMetrics().density);
-        list.setPadding(pad, pad, pad, pad);
-        ScrollView scroll = new ScrollView(activity);
-        scroll.setFillViewport(true);
-        scroll.addView(list, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        dialog.setView(scroll);
-        dialog.show();
-        render(activity, root, list);
-        return true;
+    public static int getVisibleCount() {
+        int count = 0;
+        for (Item item : getItems()) if (item.visible()) count++;
+        return count;
     }
 
-    private static void render(FragmentActivity activity, View root, LinearLayout list) {
-        list.removeAllViews();
-        List<Integer> order = getOrder(root);
-        Set<Integer> hidden = getHidden();
-        float density = activity.getResources().getDisplayMetrics().density;
-        for (int id : order) {
-            View target = root.findViewById(id);
-            if (!(target instanceof TextView)) continue;
-            LinearLayout row = new LinearLayout(activity);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            CheckBox visible = new CheckBox(activity);
-            visible.setText(((TextView) target).getText());
-            visible.setTextSize(15);
-            visible.setTextColor(0xFFFFFFFF);
-            visible.setButtonTintList(android.content.res.ColorStateList.valueOf(0xFF80CBC4));
-            visible.setChecked(!hidden.contains(id));
-            visible.setOnCheckedChangeListener((button, checked) -> {
-                Set<Integer> next = getHidden();
-                if (checked) {
-                    next.remove(id);
-                    target.setVisibility(View.VISIBLE);
-                } else {
-                    next.add(id);
-                    target.setVisibility(View.GONE);
-                }
-                Prefers.put(HIDDEN, join(next));
-                applyHidden(root);
-            });
-            row.addView(visible, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            Button up = new Button(activity);
-            up.setText("↑");
-            up.setMinWidth((int) (40 * density));
-            up.setOnClickListener(v -> move(activity, root, list, id, -1));
-            row.addView(up);
-            Button down = new Button(activity);
-            down.setText("↓");
-            down.setMinWidth((int) (40 * density));
-            down.setOnClickListener(v -> move(activity, root, list, id, 1));
-            row.addView(down);
-            list.addView(row, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    public static int getTotalCount() {
+        return DEFAULT.size();
+    }
+
+    public static boolean isVisible(String id) {
+        return !getHidden().contains(id);
+    }
+
+    public static void putVisible(String id, boolean visible) {
+        Set<String> hidden = getHidden();
+        if (visible) hidden.remove(id);
+        else hidden.add(id);
+        Prefers.put(HIDDEN, join(hidden));
+    }
+
+    public static void move(String id, int offset) {
+        List<String> order = getOrder();
+        int from = order.indexOf(id);
+        int to = from + offset;
+        if (from < 0 || to < 0 || to >= order.size()) return;
+        order.remove(from);
+        order.add(to, id);
+        Prefers.put(ORDER, join(order));
+    }
+
+    public static void putOrder(List<String> ids) {
+        LinkedHashSet<String> order = new LinkedHashSet<>();
+        for (String id : ids) if (contains(id)) order.add(id);
+        for (Item item : DEFAULT) order.add(item.id());
+        Prefers.put(ORDER, join(order));
+    }
+
+    public static void reset() {
+        Prefers.remove(ORDER);
+        Prefers.remove(HIDDEN);
+    }
+
+    public static void applyOrder(ViewGroup container, Map<String, View> views) {
+        if (container == null) return;
+        if (Prefers.getString(ORDER).isEmpty()) {
+            applyVisibility(views);
+            return;
         }
-    }
-
-    private static void move(FragmentActivity activity, View root, LinearLayout list, int id, int offset) {
-        List<Integer> next = getOrder(root);
-        int at = next.indexOf(id);
-        int to = at + offset;
-        if (at < 0 || to < 0 || to >= next.size()) return;
-        Integer value = next.remove(at);
-        next.add(to, value);
-        Prefers.put(ORDER, join(next));
-        applyOrder(root);
-        render(activity, root, list);
-    }
-
-    private static void applyOrder(View root) {
-        if (!(root instanceof ViewGroup)) return;
-        ViewGroup outer = (ViewGroup) root;
-        if (outer.getChildCount() == 0 || !(outer.getChildAt(0) instanceof ViewGroup)) return;
-        ViewGroup container = (ViewGroup) outer.getChildAt(0);
-        List<Integer> order = getOrder(root);
-        Map<Integer, View> views = new LinkedHashMap<>();
-        int insertAt = container.getChildCount();
-        View spacer = null;
-
-        for (int i = 0; i < container.getChildCount(); i++) {
-            View child = container.getChildAt(i);
-            if (child.getLayoutParams() instanceof androidx.appcompat.widget.LinearLayoutCompat.LayoutParams) {
-                androidx.appcompat.widget.LinearLayoutCompat.LayoutParams lp =
-                        (androidx.appcompat.widget.LinearLayoutCompat.LayoutParams) child.getLayoutParams();
-                if (lp.width == 0 && lp.weight > 0) {
-                    spacer = child;
-                    insertAt = Math.min(insertAt, i);
-                }
-            }
-        }
-        for (int id : ids(root)) {
-            View view = root.findViewById(id);
-            if (view != null && view.getParent() == container) {
-                insertAt = Math.min(insertAt, container.indexOfChild(view));
-                views.put(id, view);
-            }
-        }
-        if (views.size() < 2) return;
-
-        for (View view : views.values()) container.removeView(view);
-        if (spacer != null && spacer.getParent() == container) container.removeView(spacer);
-
-        int index = Math.min(insertAt, container.getChildCount());
-        boolean spacerPlaced = false;
-        for (int id : order) {
+        List<View> ordered = new ArrayList<>();
+        for (String id : getOrder()) {
             View view = views.get(id);
-            if (view != null) {
-                container.addView(view, Math.min(index++, container.getChildCount()));
-            }
-            if (id == R.id.scale && spacer != null) {
-                container.addView(spacer, Math.min(index++, container.getChildCount()));
-                spacerPlaced = true;
-            }
+            if (view != null) ordered.add(view);
         }
-        if (spacer != null && !spacerPlaced) {
-            container.addView(spacer, Math.min(index, container.getChildCount()));
+        for (View view : ordered) if (view.getParent() == container) container.removeView(view);
+        for (View view : ordered) container.addView(view);
+        applyVisibility(views);
+    }
+
+    public static void applyVisibility(Map<String, View> views) {
+        Set<String> hidden = getHidden();
+        for (Map.Entry<String, View> entry : views.entrySet()) {
+            View view = entry.getValue();
+            if (view != null && hidden.contains(entry.getKey())) view.setVisibility(View.GONE);
         }
     }
 
-    private static List<Integer> ids(View root) {
-        List<Integer> result = new ArrayList<>();
-        int episodes = root.getResources().getIdentifier("episodes", "id", null);
-        if (episodes != 0 && root.findViewById(episodes) != null) result.add(episodes);
-        for (int id : IDS) if (root.findViewById(id) != null) result.add(id);
-        return result;
+    private static List<String> getOrder() {
+        LinkedHashSet<String> ids = new LinkedHashSet<>();
+        for (String id : split(Prefers.getString(ORDER))) if (contains(id)) ids.add(id);
+        for (Item item : DEFAULT) ids.add(item.id());
+        return new ArrayList<>(ids);
     }
 
-    private static List<Integer> getOrder(View root) {
-        LinkedHashSet<Integer> result = new LinkedHashSet<>();
-        List<Integer> available = ids(root);
-        String saved = Prefers.getString(ORDER);
-        if (saved != null && !saved.isEmpty()) {
-            for (String value : saved.split(",")) {
-                try {
-                    int id = Integer.parseInt(value);
-                    if (available.contains(id)) result.add(id);
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-        result.addAll(available);
-        return new ArrayList<>(result);
+    private static Set<String> getHidden() {
+        Set<String> hidden = new HashSet<>();
+        for (String id : split(Prefers.getString(HIDDEN))) if (contains(id)) hidden.add(id);
+        return hidden;
     }
 
-    private static Set<Integer> getHidden() {
-        Set<Integer> result = new LinkedHashSet<>();
-        String saved = Prefers.getString(HIDDEN);
-        if (saved == null || saved.isEmpty()) return result;
-        for (String value : saved.split(",")) {
-            try {
-                result.add(Integer.parseInt(value));
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        return result;
+    private static Item find(String id) {
+        for (Item item : DEFAULT) if (item.id().equals(id)) return item;
+        return null;
     }
 
-    private static String join(Iterable<Integer> values) {
-        StringBuilder out = new StringBuilder();
-        for (int value : values) {
-            if (out.length() > 0) out.append(',');
-            out.append(value);
+    private static boolean contains(String id) {
+        return find(id) != null;
+    }
+
+    private static List<String> split(String value) {
+        if (value == null || value.isEmpty()) return List.of();
+        return Arrays.asList(value.split(","));
+    }
+
+    private static String join(Iterable<String> values) {
+        StringBuilder builder = new StringBuilder();
+        for (String value : values) {
+            if (builder.length() > 0) builder.append(',');
+            builder.append(value);
         }
-        return out.toString();
+        return builder.toString();
+    }
+
+    public record Item(String id, @StringRes int name, boolean visible) {
+
+        public Item(String id, @StringRes int name) {
+            this(id, name, true);
+        }
+
+        public Item withVisible(boolean visible) {
+            return new Item(id, name, visible);
+        }
     }
 }

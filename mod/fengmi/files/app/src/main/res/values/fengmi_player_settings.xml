@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="player_button_config">Player buttons</string>
+<string name="player_pad_live">Tablet live</string>
+<string name="player_exo_4k_compat">Playback performance</string>
+<string name="player_kernel">Player engine</string>
+<string name="player_mpv_config">MPV config manager</string>
+<string name="player_bluray_menu">Blu-ray disc menu</string>
+<string name="player_scale">Scale</string>
+<string name="player_caption">Caption style</string>
+<string name="player_osd">On-screen display</string>
+<string name="player_buffer_bytes">Memory buffer limit</string>
+<string name="player_back_buffer">Played-data retention</string>
+<string name="player_cache">HLS disk cache limit</string>
+<string name="player_preload_ahead">Preload-ahead target</string>
+<string name="player_preload_pause">Continue preload while paused</string>
+<string name="player_auto_play">Auto play</string>
+<string name="player_auto_change">Auto source change</string>
+<string name="player_speed">Press speed</string>
+<string name="player_audio_passthrough">Audio passthrough</string>
+<string name="dialog_reset">Reset</string>
+<string name="setting_show">Show</string>
+<string name="player_button_up">Up</string>
+<string name="player_button_down">Down</string>
+<string name="player_button_config_summary">%1$d/%2$d shown</string>
+<string name="player_preload_pause_always">Always</string>
+<string name="player_preload_pause_wifi">Wi-Fi only</string>
+<string name="player_preload_ahead_whole">Entire media</string>
+<string name="player_preload_ahead_value">%1$d min</string>
+<string name="setting_hide">Hide</string>
+<string name="play_decode">Hard</string>
+<string name="play_params">Playback params</string>
+<string name="codec_capability_short">Codec caps</string>
+<string name="play_title">Chapter</string>
+<string name="play_episodes">Episodes</string>
+<string name="play_fullscreen">Fullscreen</string><string-array name="select_buffer_bytes">
+        <item>Auto</item>
+        <item>64MB</item>
+        <item>128MB</item>
+        <item>256MB</item>
+    </string-array>
+<string-array name="select_back_buffer">
+        <item>Off</item>
+        <item>15s</item>
+        <item>30s</item>
+        <item>60s</item>
+    </string-array>
+<string-array name="select_play_cache">
+        <item>128MB</item>
+        <item>256MB</item>
+        <item>512MB</item>
+        <item>1GB</item>
+        <item>2GB</item>
+    </string-array>
+<string-array name="select_player_osd">
+        <item>Title</item>
+        <item>Resolution</item>
+        <item>Clock</item>
+        <item>Progress</item>
+        <item>Network speed</item>
+        <item>Mini</item>
+        <item>Playback params</item>
+    </string-array>
+<string-array name="select_caption">
+        <item>Default</item>
+        <item>System</item>
+    </string-array>
+<string-array name="select_player_kernel"><item>EXO</item><item>MPV</item></string-array>
+<string-array name="select_pad_live_mode"><item>全屏</item><item>标准</item></string-array>
+</resources>

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="player_button_config">播放器按钮</string>
+<string name="player_pad_live">平板直播</string>
+<string name="player_exo_4k_compat">播放性能</string>
+<string name="player_kernel">播放器内核</string>
+<string name="player_mpv_config">MPV 配置管理</string>
+<string name="player_bluray_menu">蓝光原盘菜单</string>
+<string name="player_scale">缩放比例</string>
+<string name="player_caption">字幕样式</string>
+<string name="player_osd">屏显设置</string>
+<string name="player_buffer_bytes">内存缓冲上限</string>
+<string name="player_back_buffer">已播放数据保留</string>
+<string name="player_cache">HLS 磁盘缓存上限</string>
+<string name="player_preload_ahead">向前预载目标</string>
+<string name="player_preload_pause">暂停时继续预载</string>
+<string name="player_auto_play">自动播放</string>
+<string name="player_auto_change">自动换源</string>
+<string name="player_speed">长按倍速</string>
+<string name="player_audio_passthrough">音频直通</string>
+<string name="dialog_reset">重置</string>
+<string name="setting_show">显示</string>
+<string name="player_button_up">上移</string>
+<string name="player_button_down">下移</string>
+<string name="player_button_config_summary">显示 %1$d/%2$d</string>
+<string name="player_preload_pause_always">始终</string>
+<string name="player_preload_pause_wifi">仅 WiFi</string>
+<string name="player_preload_ahead_whole">整部影片</string>
+<string name="player_preload_ahead_value">%1$d 分钟</string>
+<string name="setting_hide">隐藏</string>
+<string name="play_decode">硬解</string>
+<string name="play_params">播放参数</string>
+<string name="codec_capability_short">硬解能力</string>
+<string name="play_title">章节</string>
+<string name="play_episodes">选集</string>
+<string name="play_fullscreen">全屏</string><string-array name="select_buffer_bytes">
+        <item>自动</item>
+        <item>64MB</item>
+        <item>128MB</item>
+        <item>256MB</item>
+    </string-array>
+<string-array name="select_back_buffer">
+        <item>关闭</item>
+        <item>15秒</item>
+        <item>30秒</item>
+        <item>60秒</item>
+    </string-array>
+<string-array name="select_play_cache">
+        <item>128MB</item>
+        <item>256MB</item>
+        <item>512MB</item>
+        <item>1GB</item>
+        <item>2GB</item>
+    </string-array>
+<string-array name="select_player_osd">
+        <item>标题</item>
+        <item>分辨率</item>
+        <item>时间</item>
+        <item>进度</item>
+        <item>网速</item>
+        <item>迷你</item>
+        <item>播放参数</item>
+    </string-array>
+<string-array name="select_caption">
+        <item>预设</item>
+        <item>系统</item>
+    </string-array>
+<string-array name="select_player_kernel"><item>EXO</item><item>MPV</item></string-array>
+<string-array name="select_pad_live_mode"><item>全屏</item><item>标准</item></string-array>
+</resources>
