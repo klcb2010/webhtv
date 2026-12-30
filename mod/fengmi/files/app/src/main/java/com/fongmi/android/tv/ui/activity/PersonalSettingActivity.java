@@ -15,9 +15,11 @@ import com.fongmi.android.tv.fengmi.webdav.FengmiWebDavDialog;
 import com.fongmi.android.tv.setting.PersonalSettings;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.dialog.CspWarmupDialog;
 import com.fongmi.android.tv.ui.dialog.DebugLogDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiDriveCheckDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiLoginStateDialog;
+import com.fongmi.android.tv.ui.dialog.ManagePageDialog;
 import com.fongmi.android.tv.ui.dialog.OneKeySyncDialog;
 import com.fongmi.android.tv.utils.LoginStateSync;
 import com.github.catvod.utils.Prefers;
@@ -59,6 +61,8 @@ public class PersonalSettingActivity extends BaseActivity {
         binding.driveCheckAction.setOnClickListener(v -> FengmiDriveCheckDialog.show(this));
         binding.fengmiWebdav.setOnClickListener(v -> FengmiWebDavDialog.show(this));
         binding.oneKeySync.setOnClickListener(v -> OneKeySyncDialog.create().show(this));
+        binding.cspWarmup.setOnClickListener(v -> CspWarmupDialog.show(this, this::refreshState));
+        binding.managePage.setOnClickListener(v -> ManagePageDialog.show(this));
         refreshState();
     }
 
@@ -78,6 +82,13 @@ public class PersonalSettingActivity extends BaseActivity {
         } catch (Throwable ignored) {
         }
         binding.loginStateSyncText.setText(on ? ("已选 " + learned + " 条") : "已关闭");
+        binding.cspWarmupText.setText(getCspWarmupText());
+    }
+
+    private String getCspWarmupText() {
+        int mode = Setting.getCspWarmupMode();
+        if (mode == Setting.CSP_WARMUP_CUSTOM) return getString(R.string.setting_csp_warmup_custom_count, Setting.getCspWarmupSites().size());
+        return getString(mode == Setting.CSP_WARMUP_DEFAULT ? R.string.setting_csp_warmup_default : R.string.setting_disable);
     }
 
     private void bind(View row, TextView value, String key, boolean def) {

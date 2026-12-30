@@ -11,6 +11,13 @@ import com.github.catvod.crawler.DebugLogStore;
 import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.crawler.diagnostics.DiagnosticEvent;
 import com.github.catvod.utils.Prefers;
+import com.google.gson.reflect.TypeToken;
+
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
 
 public class Setting {
 
@@ -22,6 +29,10 @@ public class Setting {
     private static final int MAX_SITE_MODE = 1;
     private static final int MIN_SYNC_MODE = 0;
     private static final int MAX_SYNC_MODE = 2;
+    private static final Type STRING_LIST = new TypeToken<List<String>>() {}.getType();
+    public static final int CSP_WARMUP_DISABLED = 0;
+    public static final int CSP_WARMUP_DEFAULT = 1;
+    public static final int CSP_WARMUP_CUSTOM = 2;
 
     public static String getSwitch(boolean value) {
         return ResUtil.getString(value ? R.string.setting_on : R.string.setting_off);
@@ -386,5 +397,55 @@ public class Setting {
 
     public static void putLoginStateFindings(String findings) {
         Prefers.put("login_state_findings", findings);
+    }
+
+    public static boolean isCspWarmup() {
+        return getCspWarmupMode() != CSP_WARMUP_DISABLED;
+    }
+
+    public static void putCspWarmup(boolean warmup) {
+        if (warmup) {
+            Prefers.put("csp_warmup", true);
+            if (getCspWarmupSelectedMode() == CSP_WARMUP_DISABLED) Prefers.put("csp_warmup_mode", CSP_WARMUP_DEFAULT);
+        } else {
+            Prefers.put("csp_warmup", false);
+        }
+    }
+
+    public static int getCspWarmupMode() {
+        if (!Prefers.getBoolean("csp_warmup")) return CSP_WARMUP_DISABLED;
+        return getCspWarmupSelectedMode();
+    }
+
+    public static int getCspWarmupSelectedMode() {
+        int mode = Prefers.getInt("csp_warmup_mode", CSP_WARMUP_DEFAULT);
+        return mode == CSP_WARMUP_CUSTOM ? CSP_WARMUP_CUSTOM : CSP_WARMUP_DEFAULT;
+    }
+
+    public static void putCspWarmupMode(int mode) {
+        if (mode == CSP_WARMUP_DISABLED) {
+            Prefers.put("csp_warmup", false);
+        } else {
+            Prefers.put("csp_warmup", true);
+            Prefers.put("csp_warmup_mode", mode == CSP_WARMUP_CUSTOM ? CSP_WARMUP_CUSTOM : CSP_WARMUP_DEFAULT);
+        }
+    }
+
+    public static List<String> getCspWarmupSites() {
+        try {
+            List<String> keys = App.gson().fromJson(Prefers.getString("csp_warmup_sites", "[]"), STRING_LIST);
+            if (keys == null) return Collections.emptyList();
+            List<String> result = new ArrayList<>();
+            for (String key : keys) if (key != null && !key.trim().isEmpty() && !result.contains(key.trim())) result.add(key.trim());
+            return result;
+        } catch (Exception e) {
+            return Collections.emptyList();
+        }
+    }
+
+    public static void putCspWarmupSites(List<String> keys) {
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        if (keys != null) for (String key : keys) if (key != null && !key.trim().isEmpty()) result.add(key.trim());
+        Prefers.put("csp_warmup_sites", App.gson().toJson(result));
     }
 }
