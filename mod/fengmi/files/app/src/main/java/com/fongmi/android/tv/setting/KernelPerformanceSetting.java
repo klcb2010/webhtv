@@ -83,7 +83,7 @@ public final class KernelPerformanceSetting {
     }
     public static boolean isPreload(int engine) {
         ensureMigrated();
-        return Prefers.getBoolean(key(engine, "preload"), PreloadSetting.isEnabled());
+        return Prefers.getBoolean(key(engine, "preload"), false);
     }
     public static void putPreload(int engine, boolean value) {
         ensureMigrated();
