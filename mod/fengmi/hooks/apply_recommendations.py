@@ -253,228 +253,57 @@ HOOK = r"""
             mBinding.aiRecommendLabel.setText(getString(R.string.personal_recommend_section));
             mBinding.aiRecommendList.removeAllViews();
             float density = getResources().getDisplayMetrics().density;
-            int pad = (int) (10 * density);
             int gap = (int) (8 * density);
-            int maxW = (int) (160 * density);
+            int maxW = (int) (200 * density);
             for (com.fongmi.android.tv.service.AiRecommendService.Item it : items) {
+                final String clickTitle = it.title == null ? "" : it.title.trim();
+                if (clickTitle.isEmpty()) continue;
                 com.google.android.material.textview.MaterialTextView tv = new com.google.android.material.textview.MaterialTextView(this);
-                String text = it.title == null ? "" : it.title.trim();
-                if (it.year > 0) text = text + " (" + it.year + ")";
-                tv.setText(text);
+                String label = clickTitle;
+                if (it.year > 0) label += " (" + it.year + ")";
+                tv.setText(label);
                 styleAiRecommendChip(tv);
-                // 与选集一致的外观；焦点时滚动进可视区，不覆盖背景 selector
-                final float dens = density;
-                tv.setOnFocusChangeListener((v, hasFocus) -> {
-                    try { v.setSelected(hasFocus); } catch (Throwable ignored) {}
-                    if (hasFocus) {
-                        android.view.ViewParent parent = v.getParent();
-                        while (parent != null) {
-                            if (parent instanceof android.widget.HorizontalScrollView) {
-                                android.widget.HorizontalScrollView hsv = (android.widget.HorizontalScrollView) parent;
-                                int x = Math.max(0, v.getLeft() - (int) (40 * dens));
-                                hsv.smoothScrollTo(x, 0);
-                                break;
-                            }
-                            parent = parent.getParent();
-                        }
-                    }
-                });
-                tv.setOnKeyListener((v, keyCode, event) -> {
-                    if (event.getAction() == android.view.KeyEvent.ACTION_UP
-                            && (keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER
-                            || keyCode == android.view.KeyEvent.KEYCODE_ENTER
-                            || keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A)) {
-                        v.performClick();
-                        return true;
-                    }
-                    return false;
-                });
-                // 片名可稍长，仍单行省略，外观对齐选集芯片
-                tv.setMaxWidth(Math.max(maxW, (int) (200 * dens)));
+                tv.setMaxWidth(maxW);
                 tv.setMinWidth((int) (120 * density));
                 android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
                         android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                         android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
                 lp.setMarginEnd(gap);
                 tv.setLayoutParams(lp);
-                final String clickTitle = it.title == null ? "" : it.title.trim();
-                tv.setOnClickListener(v -> {
-                    if (clickTitle.isEmpty()) return;
-                    final String title = clickTitle;
-                    final String key;
-                    try {
-                        String k = getKey();
-                        key = (k == null || k.isEmpty()) ? "recommend" : k;
-                    } catch (Throwable e) {
-                        return;
+                tv.setOnFocusChangeListener((v, hasFocus) -> {
+                    v.setSelected(hasFocus);
+                    if (hasFocus && v.getParent() instanceof android.view.View) {
+                        android.view.ViewParent parent = v.getParent();
+                        while (parent != null && !(parent instanceof android.widget.HorizontalScrollView)) parent = parent.getParent();
+                        if (parent instanceof android.widget.HorizontalScrollView) {
+                            ((android.widget.HorizontalScrollView) parent).smoothScrollTo(Math.max(0, v.getLeft() - (int)(40 * density)), 0);
+                        }
                     }
+                });
+                tv.setOnClickListener(v -> {
                     try { saveHistory(); } catch (Throwable ignored) {}
                     try { player().stop(); } catch (Throwable ignored) {}
                     try { player().clear(); } catch (Throwable ignored) {}
-                    try { if (mClock != null) mClock.setCallback(null); } catch (Throwable ignored) {}
-
-                    tv.setOnClickListener(v -> {
-                        if (clickTitle.isEmpty()) return;
-                        try { saveHistory(); } catch (Throwable ignored) {}
-                        try { player().stop(); } catch (Throwable ignored) {}
-                        try { player().clear(); } catch (Throwable ignored) {}
-                        com.fongmi.android.tv.ui.activity.SearchActivity.start(VideoActivity.this, clickTitle);
-                    });
+                    com.fongmi.android.tv.ui.activity.SearchActivity.start(VideoActivity.this, clickTitle);
+                });
                 mBinding.aiRecommendList.addView(tv);
             }
+            if (mBinding.aiRecommendList.getChildCount() == 0) {
+                showAiRecommendEmpty(gen);
+                return;
+            }
+            mBinding.aiRecommendPanel.setFocusable(false);
+            mBinding.aiRecommendScroll.setFocusable(true);
+            mBinding.aiRecommendScroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            mBinding.aiRecommendList.setFocusable(false);
+            mBinding.aiRecommendList.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
             wireFlagToAiFocus();
             com.fongmi.android.tv.App.post(this::wireFlagToAiFocus, 300);
             com.fongmi.android.tv.App.post(this::wireFlagToAiFocus, 800);
-        
-                
-                try {
-                    mBinding.aiRecommendPanel.setFocusable(false);
-                    mBinding.aiRecommendScroll.setFocusable(true);
-                    mBinding.aiRecommendScroll.setFocusableInTouchMode(false);
-                    mBinding.aiRecommendScroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
-                    mBinding.aiRecommendList.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
-                    mBinding.aiRecommendList.setFocusable(false);
-                    // 下键从选集进入推荐：把 episode / flag 的 nextFocusDown 指到推荐滚动条
-                    if (mBinding.episode != null) {
-                        // episode nextFocus left to upstream
-
-                }
-                    try {
-                        if (mBinding.flag != null) {
-                            // 无选集时从线路也能下到推荐
-                            java.lang.reflect.Field f = mBinding.getClass().getDeclaredField("flag");
-                            // ViewBinding field access already via mBinding.flag if present
-                        }
-                    } catch (Throwable ignored) {}
-                    // 推荐左上回到选集
-                    if (mBinding.aiRecommendList.getChildCount() > 0) {
-                        android.view.View first = mBinding.aiRecommendList.getChildAt(0);
-                        if (mBinding.episode != null) {
-                            first.setNextFocusUpId(mBinding.episode.getId());
-                            mBinding.aiRecommendScroll.setNextFocusUpId(mBinding.episode.getId());
-                        }
-                    }
-                } catch (Throwable ignored) {}
-} catch (Throwable ignored) {
+        } catch (Throwable ignored) {
+            hideAiRecommendPanel();
         }
-                try {
-                    android.view.View flagView = mBinding.getRoot().findViewById(R.id.flag);
-                    if (flagView != null && mBinding.aiRecommendScroll != null) {
-            flagView.setNextFocusDownId(mBinding.aiRecommendScroll.getId());
-
-            // 兜底：任意 View 上监听下键/右键跳到 AI
-            flagView.setOnKeyListener((v, keyCode, event) -> {
-                if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
-                if (keyCode != android.view.KeyEvent.KEYCODE_DPAD_DOWN
-                        ) return false;
-                try {
-                    if (mBinding.aiRecommendPanel != null
-                            && mBinding.aiRecommendPanel.getVisibility() == android.view.View.VISIBLE
-                            && mBinding.aiRecommendList.getChildCount() > 0) {
-                        // 右键：仅在无法再向右时交给 AI（简化：总是允许下键；右键仅当无下一个右焦点）
-                        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN
-                                || v.focusSearch(android.view.View.FOCUS_RIGHT) == null
-                                || v.focusSearch(android.view.View.FOCUS_RIGHT) == v) {
-                            mBinding.aiRecommendList.getChildAt(0).requestFocus();
-                            return true;
-                        }
-                    }
-                } catch (Throwable ignored) {}
-                return false;
-            });
-
-                        mBinding.aiRecommendScroll.setNextFocusLeftId(flagView.getId());
-                        mBinding.aiRecommendScroll.setFocusable(true);
-                        mBinding.aiRecommendScroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
-                        mBinding.aiRecommendList.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
-                        // TV(leanback) only: 最后一条线路再按右键 -> AI 推荐（反射，避免 mobile 依赖 leanback）
-                        try {
-                            Class<?> bgvCls = Class.forName("androidx.leanback.widget.BaseGridView");
-                            if (bgvCls.isInstance(flagView)) {
-                                Object grid = flagView;
-                                Class<?> selCls = Class.forName("androidx.leanback.widget.OnChildViewHolderSelectedListener");
-                                Object selListener = java.lang.reflect.Proxy.newProxyInstance(
-                                        selCls.getClassLoader(),
-                                        new Class<?>[]{selCls},
-                                        (proxy, method, args) -> {
-                                            if ("onChildViewHolderSelected".equals(method.getName()) && args != null && args.length >= 3) {
-                                                try {
-                                                    Object child = args[1];
-                                                    int position = args[2] instanceof Integer ? (Integer) args[2] : -1;
-                                                    if (child == null) return null;
-                                                    java.lang.reflect.Method getItemView = child.getClass().getMethod("itemView");
-                                                    // ViewHolder.itemView is a field
-                                                } catch (Throwable ignored) {}
-                                                try {
-                                                    Object vh = args[1];
-                                                    if (vh != null) {
-                                                        java.lang.reflect.Field f = null;
-                                                        Class<?> c = vh.getClass();
-                                                        while (c != null && f == null) {
-                                                            try { f = c.getDeclaredField("itemView"); } catch (NoSuchFieldException e) { c = c.getSuperclass(); }
-                                                        }
-                                                        if (f != null) {
-                                                            f.setAccessible(true);
-                                                            android.view.View itemView = (android.view.View) f.get(vh);
-                                                            Object adapter = bgvCls.getMethod("getAdapter").invoke(grid);
-                                                            int count = 0;
-                                                            if (adapter != null) {
-                                                                Object n = adapter.getClass().getMethod("getItemCount").invoke(adapter);
-                                                                count = n instanceof Integer ? (Integer) n : 0;
-                                                            }
-                                                            int position = args[2] instanceof Integer ? (Integer) args[2] : -1;
-                                                            if (itemView != null && count > 0 && position >= count - 1
-                                                                    && mBinding.aiRecommendPanel != null
-                                                                    && mBinding.aiRecommendPanel.getVisibility() == android.view.View.VISIBLE) {
-                                                            } else if (itemView != null) {
-                                                            }
-                                                        }
-                                                    }
-                                                } catch (Throwable ignored) {}
-                                            }
-                                            return null;
-                                        });
-                                bgvCls.getMethod("setOnChildViewHolderSelectedListener", selCls).invoke(grid, selListener);
-                                Class<?> keyCls = Class.forName("androidx.leanback.widget.BaseGridView$OnKeyInterceptListener");
-                                Object keyListener = java.lang.reflect.Proxy.newProxyInstance(
-                                        keyCls.getClassLoader(),
-                                        new Class<?>[]{keyCls},
-                                        (proxy, method, args) -> {
-                                            if (!"onInterceptKeyEvent".equals(method.getName()) || args == null || args.length < 1)
-                                                return false;
-                                            android.view.KeyEvent event = (android.view.KeyEvent) args[0];
-                                            if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
-                                            if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return false;
-                                            try {
-                                                Object selectedObj = bgvCls.getMethod("getSelectedPosition").invoke(grid);
-                                                int selected = selectedObj instanceof Integer ? (Integer) selectedObj : -1;
-                                                Object adapter = bgvCls.getMethod("getAdapter").invoke(grid);
-                                                int count = 0;
-                                                if (adapter != null) {
-                                                    Object n = adapter.getClass().getMethod("getItemCount").invoke(adapter);
-                                                    count = n instanceof Integer ? (Integer) n : 0;
-                                                }
-                                                if (count > 0 && selected >= count - 1
-                                                        && mBinding.aiRecommendPanel != null
-                                                        && mBinding.aiRecommendPanel.getVisibility() == android.view.View.VISIBLE
-                                                        && mBinding.aiRecommendList.getChildCount() > 0) {
-                                                    mBinding.aiRecommendList.getChildAt(0).requestFocus();
-                                                    return true;
-                                                }
-                                            } catch (Throwable ignored) {}
-                                            return false;
-                                        });
-                                bgvCls.getMethod("setOnKeyInterceptListener", keyCls).invoke(grid, keyListener);
-                            }
-                        } catch (Throwable ignored) {}
-                        if (mBinding.aiRecommendList.getChildCount() > 0) {
-                            mBinding.aiRecommendList.getChildAt(0).setNextFocusLeftId(flagView.getId());
-                        }
-                    }
-                } catch (Throwable ignored) {}
-
     }
-
 
     private void styleAiRecommendChip(com.google.android.material.textview.MaterialTextView tv) {
         try {
@@ -735,7 +564,7 @@ PANEL = """            <androidx.appcompat.widget.LinearLayoutCompat
                     android:layout_height="wrap_content"
                     android:layout_marginStart="24dp"
                     android:layout_marginBottom="8dp"
-                    android:text="@string/ai_recommend_section"
+                    android:text="@string/personal_recommend_section"
                     android:textColor="@color/white"
                     android:textSize="16sp" />
 
