@@ -17,6 +17,7 @@ public final class FengmiPlayerSetting {
     public static void putPlayer(int value) { PlayerSetting.putEngine(sanitizePlayer(value)); applyCurrentEngineToRuntime(); }
 
     public static void applyCurrentEngineToRuntime() {
+        PlayerSetting.putBuffer(KernelPerformanceSetting.getBuffer(getPlayer()));
         OutputSetting.putAudioPassThrough(KernelPerformanceSetting.isAudioPassThrough(getPlayer()));
         OutputSetting.putPreferAAC(KernelPerformanceSetting.isPreferAac(getPlayer()));
         FengmiPreloadSetting.applyCurrentEngineToRuntime();
