@@ -3,7 +3,7 @@ package com.fongmi.android.tv.setting;
 /** Per-engine preload preferences with a bridge to the 5.8.9 preload runtime. */
 public final class FengmiPreloadSetting {
     public static final int MIN_THREADS = 1;
-    public static final int MAX_THREADS = 4;
+    public static final int MAX_THREADS = 10;
     public static final int MIN_SIZE_MB = 128;
     public static final int MAX_SIZE_MB = 32768;
     public static final int MIN_TIME_SECONDS = 20;
