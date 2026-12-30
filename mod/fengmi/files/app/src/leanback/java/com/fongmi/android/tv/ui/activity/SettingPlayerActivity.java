@@ -154,8 +154,7 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         PlayerKernelDialog.show(this, FengmiPlayerSetting.getPlayer(), index -> {
             mBinding.kernelText.setText(kernel[index]);
             FengmiPlayerSetting.putPlayer(index);
-            setMpvRows();
-            setPerformanceText();
+            refreshKernelRows();
         });
     }
 
@@ -163,6 +162,20 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         int index = (FengmiPlayerSetting.getScale() + 1) % scale.length;
         mBinding.scaleText.setText(scale[index]);
         FengmiPlayerSetting.putScale(index);
+    }
+
+    private void refreshKernelRows() {
+        mBinding.aacText.setText(getSwitch(FengmiPlayerSetting.isPreferAAC()));
+        mBinding.bufferText.setText(String.valueOf(FengmiPlayerSetting.getBuffer()));
+        mBinding.bufferBytesText.setText(bufferBytes[FengmiPlayerSetting.getBufferBytesOption()]);
+        mBinding.backBufferText.setText(backBuffer[FengmiPlayerSetting.getBackBufferOption()]);
+        mBinding.playCacheText.setText(playCache[FengmiPlayerSetting.getPlayCacheOption()]);
+        setPreloadText();
+        mBinding.audioDecodeText.setText(getSwitch(FengmiPlayerSetting.isAudioPrefer()));
+        mBinding.audioPassThroughText.setText(getSwitch(FengmiPlayerSetting.isAudioPassThrough()));
+        mBinding.videoDecodeText.setText(getSwitch(FengmiPlayerSetting.isVideoPrefer()));
+        setMpvRows();
+        setPerformanceText();
     }
 
     private void setMpvRows() {
