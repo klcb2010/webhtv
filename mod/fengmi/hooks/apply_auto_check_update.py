@@ -65,8 +65,8 @@ def add_updater(source: str) -> str:
 
 
 def add_home(source: str, flavor: str) -> str:
-    import_anchor = "import com.fongmi.android.tv.Updater;\\n"
-    setting_import = "import com.fongmi.android.tv.setting.Setting;\\n"
+    import_anchor = "import com.fongmi.android.tv.Updater;\n"
+    setting_import = "import com.fongmi.android.tv.setting.Setting;\n"
     if setting_import not in source:
         if source.count(import_anchor) != 1:
             raise SystemExit(f"[auto-check-update] {flavor} import anchor mismatch")
