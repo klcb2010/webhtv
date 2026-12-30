@@ -32,7 +32,7 @@ public final class PlayerButtonSetting {
             R.id.next, R.id.prev, R.id.parse, R.id.player, R.id.decoder, R.id.reset,
             R.id.replay, R.id.repeat, R.id.speed, R.id.scale, R.id.text, R.id.audio,
             R.id.video, R.id.danmaku, R.id.edition, R.id.chapter, R.id.disc_menu,
-            R.id.opening, R.id.ending);
+            R.id.opening, R.id.ending, R.id.screenshot);
 
     private PlayerButtonSetting() {
     }
