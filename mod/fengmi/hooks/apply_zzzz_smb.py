@@ -143,12 +143,10 @@ def patch_player_setting() -> None:
     t = read(rel)
     if MARK not in t:
         t = replace_once(t, "public class PlayerSetting {",
-            "public class PlayerSetting {\n\n    // " + MARK + "\n    private static volatile int runtimeEngineOverride = -1;\n",
+            "public class PlayerSetting {\\n\\n    // " + MARK + "\\n    private static volatile int runtimeEngineOverride = -1;\\n",
             "runtime engine override field")
-        old = '''    public static int getEngine() {
-        return Math.clamp(Prefers.getInt("player_engine", ENGINE_EXO), ENGINE_EXO, getEngineCount() - 1);
-    }'''
-        new = '''    public static void setRuntimeEngineOverride(int engine) {
+        anchor = "    public static int getEngine() {\\n"
+        methods = '''    public static void setRuntimeEngineOverride(int engine) {
         runtimeEngineOverride = engine == ENGINE_EXO ? ENGINE_EXO : -1;
     }
 
@@ -156,11 +154,10 @@ def patch_player_setting() -> None:
         runtimeEngineOverride = -1;
     }
 
-    public static int getEngine() {
-        if (runtimeEngineOverride == ENGINE_EXO) return ENGINE_EXO;
-        return Math.clamp(Prefers.getInt("player_engine", ENGINE_EXO), ENGINE_EXO, getEngineCount() - 1);
-    }'''
-        t = replace_once(t, old, new, "runtime engine override API")
+'''
+        t = replace_once(t, anchor, methods + anchor, "runtime engine override API")
+        t = replace_once(t, anchor, anchor + "        if (runtimeEngineOverride == ENGINE_EXO) return ENGINE_EXO;\\n",
+                         "temporary EXO engine selection")
     write(rel, t)
 
 def patch_manifest_and_dependencies() -> None:
