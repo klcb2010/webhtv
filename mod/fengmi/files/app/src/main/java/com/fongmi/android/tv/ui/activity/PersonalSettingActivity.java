@@ -85,6 +85,10 @@ public class PersonalSettingActivity extends BaseActivity {
             Setting.putGlobalToast(!Setting.isGlobalToast());
             refreshState();
         });
+        binding.liveForceExo.setOnClickListener(v -> {
+            Setting.putLiveForceExo(!Setting.isLiveForceExo());
+            refreshState();
+        });
         refreshState();
     }
 
@@ -111,6 +115,7 @@ public class PersonalSettingActivity extends BaseActivity {
         binding.homePushText.setText(PersonalSettings.label(Setting.isHomePush()));
         binding.eac3SoftDecodeText.setText(PersonalSettings.label(Setting.isEac3SoftDecode()));
         binding.globalToastText.setText(PersonalSettings.label(Setting.isGlobalToast()));
+        binding.liveForceExoText.setText(PersonalSettings.label(Setting.isLiveForceExo()));
     }
 
     private void showRecommendSource() {

@@ -506,4 +506,13 @@ public class Setting {
         Prefers.put("global_toast", value);
     }
 
+    /** 直播期间临时强制 EXO，不改变用户保存的点播播放器选择。 */
+    public static boolean isLiveForceExo() {
+        return Prefers.getBoolean("live_force_exo", true);
+    }
+
+    public static void putLiveForceExo(boolean value) {
+        Prefers.put("live_force_exo", value);
+    }
+
 }

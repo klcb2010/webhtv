@@ -17,14 +17,13 @@ public final class ToastGate {
         synchronized (ToastGate.class) {
             if (installed) return;
             try {
-                hookToastService();
-                installed = true;
+                installed = hookToastService();
             } catch (Throwable ignored) {
             }
         }
     }
 
-    private static void hookToastService() throws Exception {
+    private static boolean hookToastService() throws Exception {
         Object service = null;
         Field serviceField = null;
         for (String name : new String[]{"sService", "INotificationManager", "sServiceInstance"}) {
@@ -55,7 +54,8 @@ public final class ToastGate {
             } catch (Throwable ignored) {
             }
         }
-        if (service == null || serviceField == null || Proxy.isProxyClass(service.getClass())) return;
+        if (service == null || serviceField == null) return false;
+        if (Proxy.isProxyClass(service.getClass())) return true;
         Object original = service;
         ClassLoader loader = original.getClass().getClassLoader();
         Class<?>[] interfaces = original.getClass().getInterfaces();
@@ -63,12 +63,12 @@ public final class ToastGate {
             try {
                 interfaces = new Class<?>[]{Class.forName("android.app.INotificationManager")};
             } catch (Throwable ignored) {
-                return;
+                return false;
             }
         }
         Object proxy = Proxy.newProxyInstance(loader, interfaces, (ignoredProxy, method, args) -> {
             String name = method.getName();
-            if (name != null && name.startsWith("enqueueToast") && !Setting.isGlobalToast()) {
+            if (name != null && (name.startsWith("enqueueToast") || name.startsWith("enqueueTextToast")) && !Setting.isGlobalToast()) {
                 return defaultValue(method.getReturnType());
             }
             try {
@@ -80,6 +80,7 @@ public final class ToastGate {
             }
         });
         serviceField.set(null, proxy);
+        return true;
     }
 
     private static Object defaultValue(Class<?> type) {
