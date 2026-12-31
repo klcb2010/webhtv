@@ -201,9 +201,9 @@ def patch_tv_collect():
 
 def patch_video(rel):
  p,t=get(rel)
- a="""    public void renderSources(List<com.fongmi.android.tv.bean.Vod> items) {
+ a="""    public void renderSources(List<Vod> items) {
         mQuickAdapter.addAll(items);"""
- b="""    public void renderSources(List<com.fongmi.android.tv.bean.Vod> items) {
+ b="""    public void renderSources(List<Vod> items) {
         items = com.fongmi.android.tv.utils.PanSiteHelper.sortPlaybackVods(items);
         mQuickAdapter.addAll(items);"""
  if "sortPlaybackVods(items)" not in t:t=once(t,a,b,rel)
