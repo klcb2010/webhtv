@@ -114,9 +114,9 @@ public final class FengmiAboutDialog {
         actions.addView(acknowledge, cp);
 
         ImageButton gear = new ImageButton(activity);
-        gear.setImageResource(android.R.drawable.ic_menu_manage);
+        gear.setImageResource(com.fongmi.android.tv.R.drawable.ic_remote_settings);
         gear.setContentDescription("更新镜像设置");
-        gear.setBackgroundResource(android.R.drawable.btn_default);
+        gear.setBackgroundResource(android.R.drawable.btn_default);\n        gear.setColorFilter(android.graphics.Color.WHITE);
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(ResUtil.dp2px(44), ResUtil.dp2px(44));
         gp.leftMargin = ResUtil.dp2px(8);
         actions.addView(gear, gp);
