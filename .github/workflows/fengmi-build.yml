@@ -324,6 +324,15 @@ jobs:
           bash mod/fengmi/apply.sh "$GITHUB_WORKSPACE"
           grep -n 'applicationId' app/build.gradle
 
+      - name: Set Fengmi build version
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${FENGMI_TAG}"
+          echo "FENGMI_TAG=${TAG}" >> "$GITHUB_ENV"
+          sed -i "s/versionName \"5.8.9\"/versionName \"${TAG}\"/" app/build.gradle
+          grep -n 'versionName' app/build.gradle
+
       - name: Build release APK (leanback)
         shell: bash
         run: |
