@@ -99,9 +99,13 @@ def patch_layout(rel,tv):
 def patch_mobile_collect():
  rel="app/src/mobile/java/com/fongmi/android/tv/ui/fragment/CollectFragment.java"
  p,t=get(rel)
- a="mSites = VodConfig.get().getSites().stream().filter(Site::isSearchable).toList();"
- b="mSites = new java.util.ArrayList<>(VodConfig.get().getSites().stream().filter(Site::isSearchable).toList());\n        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredSites(mSites);"
- if "sortPreferredSites(mSites)" not in t:t=once(t,a,b,"mobile setSites")
+ if "sortPreferredSites(mSites)" not in t:
+  health="        com.fongmi.android.tv.setting.SiteHealthStore.sortSites(mSites);"
+  if health in t: t=once(t,health,health+"\n        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredSites(mSites);","mobile setSites")
+  else:
+   a="mSites = VodConfig.get().getSites().stream().filter(Site::isSearchable).toList();"
+   b="mSites = new java.util.ArrayList<>(VodConfig.get().getSites().stream().filter(Site::isSearchable).toList());\n        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredSites(mSites);"
+   t=once(t,a,b,"mobile setSites")
  a="""    private void setCollect(Result result) {
         if (result == null || result.getList().isEmpty()) return;
         if (mCollectAdapter.getPosition() == 0) mSearchAdapter.addAll(result.getList());
@@ -155,9 +159,13 @@ def patch_mobile_collect():
 def patch_tv_collect():
  rel="app/src/leanback/java/com/fongmi/android/tv/ui/activity/CollectActivity.java"
  p,t=get(rel)
- a="mSites = VodConfig.get().getSites().stream().filter(Site::isSearchable).toList();"
- b="mSites = new java.util.ArrayList<>(VodConfig.get().getSites().stream().filter(Site::isSearchable).toList());\n        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredSites(mSites);"
- if "sortPreferredSites(mSites)" not in t:t=once(t,a,b,"TV setSites")
+ if "sortPreferredSites(mSites)" not in t:
+  health="        com.fongmi.android.tv.setting.SiteHealthStore.sortSites(mSites);"
+  if health in t: t=once(t,health,health+"\n        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredSites(mSites);","TV setSites")
+  else:
+   a="mSites = VodConfig.get().getSites().stream().filter(Site::isSearchable).toList();"
+   b="mSites = new java.util.ArrayList<>(VodConfig.get().getSites().stream().filter(Site::isSearchable).toList());\n        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredSites(mSites);"
+   t=once(t,a,b,"TV setSites")
  a="""        mViewModel.getSearch().observe(this, result -> {
             if (result.getList().isEmpty()) return;
             getFragment().addVideo(result.getList());
@@ -201,11 +209,8 @@ def patch_tv_collect():
 
 def patch_video(rel):
  p,t=get(rel)
- a="""    public void renderSources(List<Vod> items) {
-        mQuickAdapter.addAll(items);"""
- b="""    public void renderSources(List<Vod> items) {
-        items = com.fongmi.android.tv.utils.PanSiteHelper.sortPlaybackVods(items);
-        mQuickAdapter.addAll(items);"""
+ a="    public void renderSources(List<Vod> items) {"
+ b=a+"\n        items = com.fongmi.android.tv.utils.PanSiteHelper.sortPlaybackVods(items);"
  if "sortPlaybackVods(items)" not in t:t=once(t,a,b,rel)
  p.write_text(t,encoding="utf-8")
 
