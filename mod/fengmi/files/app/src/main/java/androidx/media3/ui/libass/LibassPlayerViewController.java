@@ -220,12 +220,24 @@ public final class LibassPlayerViewController {
       return;
     }
     try {
-      if (styleOverride != null) {
-        view.setStyle(styleOverride);
+      // 个性设置颜色/字体覆盖普通 SubtitleView 轨道；原生 ASS overlay 由 libass 独立绘制。
+      int foreground = android.graphics.Color.YELLOW;
+      android.graphics.Typeface typeface = android.graphics.Typeface.SANS_SERIF;
+      try {
+        foreground = com.fongmi.android.tv.setting.Setting.getSubtitleColorArgb();
+        typeface = com.fongmi.android.tv.setting.Setting.getSubtitleTypeface();
+      } catch (Throwable ignored) {
       }
-      if (fontFamily != null || fontFile != null) {
-        view.setApplyEmbeddedStyles(false);
-      }
+      CaptionStyleCompat base = styleOverride;
+      CaptionStyleCompat applied = new CaptionStyleCompat(
+          foreground,
+          base == null ? android.graphics.Color.TRANSPARENT : base.backgroundColor,
+          base == null ? android.graphics.Color.TRANSPARENT : base.windowColor,
+          base == null ? CaptionStyleCompat.EDGE_TYPE_OUTLINE : base.edgeType,
+          base == null ? android.graphics.Color.BLACK : base.edgeColor,
+          typeface);
+      view.setApplyEmbeddedStyles(false);
+      view.setStyle(applied);
     } catch (Throwable ignored) {
       // Never let subtitle style bookkeeping break playback.
     }
