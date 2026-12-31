@@ -96,8 +96,8 @@ public class PersonalSettingActivity extends BaseActivity {
     private void addSubtitleAppearanceRows() {
         android.view.ViewGroup root = (android.view.ViewGroup) binding.getRoot();
         android.view.ViewGroup content = (android.view.ViewGroup) root.getChildAt(0);
-        addAppearanceRow(content, "字幕字体", Setting.getSubtitleFontLabel(), this::showSubtitleFontDialog);
-        addAppearanceRow(content, "字幕颜色", Setting.getSubtitleColorLabel(), this::showSubtitleColorDialog);
+        addAppearanceRow(content, "字幕字体", Setting.getSubtitleFontLabel(), v -> showSubtitleFontDialog());
+        addAppearanceRow(content, "字幕颜色", Setting.getSubtitleColorLabel(), v -> showSubtitleColorDialog());
     }
 
     private void addAppearanceRow(android.view.ViewGroup parent, String title, String value,
@@ -106,7 +106,7 @@ public class PersonalSettingActivity extends BaseActivity {
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setPadding(8, 16, 8, 16);
-        row.setBackgroundResource(com.fongmi.android.tv.R.drawable.shape_item);
+        row.setBackgroundResource(android.R.drawable.list_selector_background);
         android.widget.TextView name = new android.widget.TextView(this);
         name.setText(title);
         name.setTextColor(android.graphics.Color.WHITE);
