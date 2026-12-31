@@ -28,9 +28,9 @@ def patch_setting():
     public static boolean isPlayDirectPanPrefer(){return Prefers.getBoolean("play_direct_pan_prefer",true);}
     public static void putPlayDirectPanPrefer(boolean v){Prefers.put("play_direct_pan_prefer",v);}
 """
- i=t.rfind("\n}")
+ i=t.rfind("}")
  if i<0:raise SystemExit("[pan-preferences] Setting class end missing")
- p.write_text(t[:i]+"\n"+methods+t[i:],encoding="utf-8")
+ p.write_text(t[:i]+"\n"+methods+"\n"+t[i:],encoding="utf-8")
 
 def row(tv,pan):
  ident="searchPanFirst" if pan else "playDirectPanPrefer"
