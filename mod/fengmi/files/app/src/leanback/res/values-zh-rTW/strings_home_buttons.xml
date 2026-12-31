@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setting_home_buttons">首頁功能按鈕調序</string>
+    <string name="home_buttons_reset">重設</string>
+    <string name="home_buttons_selected">已啟用 %1$d/%2$d</string>
+    <string name="home_history_button">最近觀看</string>
+</resources>
