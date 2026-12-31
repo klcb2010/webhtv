@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Correct update mirror scope and restore the fish-style About dialog entry."""
+"""Use the release manifest for update checks and restore the fish-style About dialog entry."""
 from pathlib import Path
 import re, sys
 
@@ -173,8 +173,8 @@ public final class FengmiAboutDialog {
 '''
 
 def main():
-    # API metadata must always use GitHub directly; only APK asset URLs use a mirror.
-    patch(PKG / "utils/Github.java", github_api, "direct GitHub release metadata")
+    # Update metadata is a small Release asset, so the configured download mirrors can serve it.
+    patch(PKG / "utils/Github.java", github_api, "release manifest metadata")
     patch(ROOT / "app/src/mobile/res/layout/fragment_setting.xml", remove_mirror_row, "remove misplaced mobile mirror row")
     patch(ROOT / "app/src/leanback/res/layout/activity_setting.xml", remove_mirror_row, "remove misplaced TV mirror row")
     patch(ROOT / "app/src/mobile/java/com/fongmi/android/tv/ui/fragment/SettingFragment.java",
