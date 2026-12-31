@@ -18,6 +18,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import androidx.media3.ui.PlayerView;
 
+import com.fongmi.android.tv.setting.PlayerSetting;
 import com.github.catvod.utils.Task;
 
 import java.io.File;
@@ -46,12 +47,9 @@ public final class PlaybackScreenshot {
             return;
         }
         Runnable start = () -> {
-            boolean mpv = false;
-            try {
-                Object player = playerView.getPlayer();
-                mpv = player != null && player.getClass().getName().toLowerCase(Locale.ROOT).contains("mpv");
-            } catch (Throwable ignored) {
-            }
+            // The Media3 PlayerView may expose a wrapper class whose name does not contain
+            // "mpv". Use the same engine preference that controls the playback decoder menu.
+            boolean mpv = PlayerSetting.isMpv();
             if (!mpv) {
                 notifyError(main, callback, "仅 MPV 解码支持原画截图");
                 return;
