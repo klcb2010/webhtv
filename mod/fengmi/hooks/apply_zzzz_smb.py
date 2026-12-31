@@ -139,26 +139,9 @@ def patch_overlay_sources() -> None:
     write(rel, t)
 
 def patch_player_setting() -> None:
-    rel = "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java"
-    t = read(rel)
-    if MARK not in t:
-        t = replace_once(t, "public class PlayerSetting {",
-            "public class PlayerSetting {\n\n    // " + MARK + "\n    private static volatile int runtimeEngineOverride = -1;\n",
-            "runtime engine override field")
-        anchor = "    public static int getEngine() {"
-        methods = '''    public static void setRuntimeEngineOverride(int engine) {
-        runtimeEngineOverride = engine == ENGINE_EXO ? ENGINE_EXO : -1;
-    }
-
-    public static void clearRuntimeEngineOverride() {
-        runtimeEngineOverride = -1;
-    }
-
-'''
-        t = replace_once(t, anchor, methods + anchor, "runtime engine override API")
-        t = replace_once(t, anchor, anchor + "\n        if (runtimeEngineOverride == ENGINE_EXO) return ENGINE_EXO;",
-                         "temporary EXO engine selection")
-    write(rel, t)
+    # apply_live_force_exo.py already supplies the shared in-memory engine override API.
+    # SMB reuses it; do not define duplicate methods here.
+    return
 
 def patch_manifest_and_dependencies() -> None:
     rel = "app/src/main/AndroidManifest.xml"
