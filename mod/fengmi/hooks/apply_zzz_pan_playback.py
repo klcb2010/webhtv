@@ -31,19 +31,28 @@ def patch_search_runner():
         cancelFutures();
     }"""
     addition = """    // fengmi.pan-playback-priority: probe sites in priority order and stop at the first match.
-    void startFirstMatch(List<Site> sites, Function<Site, Callable<Result>> taskFactory, Consumer<Result> onResult) {
+    void startFirstMatch(List<Site> sites, Function<Site, Callable<Result>> taskFactory, Consumer<Result> onResult, Consumer<SearchProgress> onProgress) {
         int current = nextEpoch();
         cancelFutures();
+        int total = sites.size();
+        AtomicInteger completed = new AtomicInteger();
+        onProgress.accept(SearchProgress.start(total));
         Future<?> future = Task.largeExecutor().submit(() -> {
             for (Site site : sites) {
                 if (epoch.get() != current || Thread.currentThread().isInterrupted()) return;
+                long startedAt = System.currentTimeMillis();
                 try {
                     Result result = taskFactory.apply(site).call();
-                    if (result != null && !result.getList().isEmpty()) {
+                    int count = result == null || result.getList() == null ? 0 : result.getList().size();
+                    SiteHealthStore.recordSearch(site, true, count, System.currentTimeMillis() - startedAt, "");
+                    onProgress.accept(SearchProgress.of(completed.incrementAndGet(), total));
+                    if (count > 0) {
                         if (epoch.get() == current) onResult.accept(result);
                         return;
                     }
-                } catch (Exception ignored) {
+                } catch (Exception error) {
+                    SiteHealthStore.recordSearch(site, false, 0, System.currentTimeMillis() - startedAt, error.getMessage());
+                    onProgress.accept(SearchProgress.of(completed.incrementAndGet(), total));
                 }
             }
             if (epoch.get() == current) onResult.accept(Result.empty());
@@ -63,7 +72,14 @@ def patch_site_view_model():
     if MARK in text:
         return
     anchor = """    public void searchContent(List<Site> sites, String keyword, boolean quick) {
-        searches.start(sites, site -> new SearchTask(site, keyword, quick, "1"), search::postValue);
+        List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
+        searches.start(targets, site -> new SearchTask(site, keyword, quick, "1"), search::postValue, searchProgress::postValue);
+    }
+
+    // fengmi.pan-playback-priority: use ordered search only for automatic pan fallback.
+    public void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick) {
+        List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
+        searches.startFirstMatch(targets, site -> new SearchTask(site, keyword, quick, "1"), search::postValue, searchProgress::postValue);
     }"""
     replacement = anchor + """
 
