@@ -151,36 +151,28 @@ def patch_screenshot() -> None:
     if MARK in text:
         return
     anchor = '''            boolean saved = false;
-            try {
-                saved = savePng(activity, bitmap) != null;
+            try { saved = savePng(activity, bitmap) != null; }
+            catch (Throwable ignored) {}
+            finally { try { bitmap.recycle(); } catch (Throwable ignored) {} }
 '''
     if text.count(anchor) != 1:
         raise SystemExit("[fengmi] screenshot save anchor mismatch")
     replacement = '''            boolean saved = false;
             Bitmap adjusted = bitmap;
             try {
-                boolean mpv = false;
-                try {
-                    mpv = com.fongmi.android.tv.setting.PlayerSetting.isMpv();
-                } catch (Throwable ignored) {}
+                boolean mpv = com.fongmi.android.tv.setting.PlayerSetting.getPlayer()
+                        == com.fongmi.android.tv.setting.PlayerSetting.MPV;
                 adjusted = ScreenshotBrightness.apply(bitmap, mpv);
                 saved = savePng(activity, adjusted) != null;
-'''
-    text = text.replace(anchor, replacement, 1)
-    old = '''                try {
-                    bitmap.recycle();
-                } catch (Throwable ignored) {
-                }
-'''
-    new = '''                try {
+            } catch (Throwable ignored) {}
+            finally {
+                try {
                     if (adjusted != bitmap && adjusted != null) adjusted.recycle();
                     if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
-                } catch (Throwable ignored) {
-                }
+                } catch (Throwable ignored) {}
+            }
 '''
-    if text.count(old) != 1:
-        raise SystemExit("[fengmi] screenshot recycle anchor mismatch")
-    text = text.replace(old, new, 1)
+    text = text.replace(anchor, replacement, 1)
     text = text.replace("    private static void saveAsync(Activity activity, Bitmap bitmap, Callback callback, Handler main) {",
                         "    private static void saveAsync(Activity activity, Bitmap bitmap, Callback callback, Handler main) { // " + MARK, 1)
     SCREENSHOT.write_text(text, encoding="utf-8")
