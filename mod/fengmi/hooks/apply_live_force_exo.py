@@ -61,7 +61,7 @@ def patch_live_activity(path):
         applyFengmiLiveForceExo();
         super.initView(savedInstanceState);"""
     text = once(text, init, init_new, f"{path.name} initView")
-    method = """    // " + MARK + ": set before PlaybackActivity resolves the engine.
+    method = f"""    // {MARK}: set before PlaybackActivity resolves the engine.
     private void applyFengmiLiveForceExo() {
         if (com.fongmi.android.tv.setting.Setting.isLiveForceExo()) {
             com.fongmi.android.tv.setting.PlayerSetting.setRuntimeEngineOverride(
@@ -83,10 +83,10 @@ def patch_live_activity(path):
     if close < 0:
         raise SystemExit(f"[live-force-exo] super.onDestroy missing: {path}")
     end_call = close + len("        super.onDestroy();")
-    text = text[:end_call] + """
-        if (!isChangingConfigurations()) {
+    text = text[:end_call] + f"""
+        if (!isChangingConfigurations()) {{
             com.fongmi.android.tv.setting.PlayerSetting.clearRuntimeEngineOverride();
-        } // " + MARK + ": release the temporary live-only override.""" + text[end_call:]
+        }} // {MARK}: release the temporary live-only override.""" + text[end_call:]
     path.write_text(text, encoding="utf-8")
 
 def main():
