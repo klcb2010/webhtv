@@ -48,9 +48,14 @@ def patch_refresh_event() -> None:
         EventBus.getDefault().post(new RefreshEvent(Type.HOME_PUSH));
     }
 """, 1)
-    if "HOME_PUSH" not in text:
+    enum_start = text.find("public enum Type")
+    enum_end = text.find("\\n    }", enum_start) if enum_start >= 0 else -1
+    if enum_start < 0 or enum_end < 0:
+        raise SystemExit("[home-push] RefreshEvent enum block missing")
+    enum_block = text[enum_start:enum_end]
+    if "HOME_PUSH" not in enum_block:
         old_enum = "HOME, CATEGORY, HISTORY, KEEP, SIZE, THEME, LIVE, DETAIL, PLAYER, SUBTITLE, DANMAKU"
-        if old_enum not in text:
+        if old_enum not in enum_block:
             raise SystemExit("[home-push] RefreshEvent enum anchor mismatch")
         text = text.replace(old_enum, old_enum + ", HOME_PUSH", 1)
     path.write_text(text, encoding="utf-8")
