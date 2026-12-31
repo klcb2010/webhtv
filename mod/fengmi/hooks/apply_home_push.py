@@ -30,6 +30,50 @@ def patch_personal_activity() -> None:
     path.write_text(text, encoding="utf-8")
 
 
+
+def patch_refresh_event() -> None:
+    path = ROOT / "app/src/main/java/com/fongmi/android/tv/event/RefreshEvent.java"
+    if not path.is_file():
+        raise SystemExit("[home-push] missing RefreshEvent")
+    text = path.read_text(encoding="utf-8")
+    if "homePush()" not in text:
+        anchor = """    public static void player() {
+        EventBus.getDefault().post(new RefreshEvent(Type.PLAYER));
+    }
+"""
+        if text.count(anchor) != 1:
+            raise SystemExit("[home-push] RefreshEvent.player anchor mismatch")
+        text = text.replace(anchor, anchor + """
+    public static void homePush() {
+        EventBus.getDefault().post(new RefreshEvent(Type.HOME_PUSH));
+    }
+""", 1)
+    if "HOME_PUSH" not in text:
+        text, n = re.subn(r"(public enum Type \\{[\\s\\S]*?)(\\n    \\})", lambda m: m.group(1).rstrip().rstrip(",") + ", HOME_PUSH" + m.group(2), text, count=1)
+        if not n:
+            raise SystemExit("[home-push] RefreshEvent enum anchor mismatch")
+    path.write_text(text, encoding="utf-8")
+
+
+def patch_vod_refresh_event() -> None:
+    path = ROOT / "app/src/mobile/java/com/fongmi/android/tv/ui/fragment/VodFragment.java"
+    text = path.read_text(encoding="utf-8")
+    if "case HOME_PUSH:" not in text:
+        anchor = """            case CATEGORY:
+                if (mAdapter.getItemCount() > 0) getFragment().onRefresh();
+                break;
+"""
+        if text.count(anchor) != 1:
+            raise SystemExit("[home-push] VodFragment CATEGORY event anchor mismatch")
+        text = text.replace(anchor, anchor + """            case HOME_PUSH:
+                if (mBinding != null && mBinding.pager != null) {
+                    setFabVisible(mBinding.pager.getCurrentItem());
+                }
+                break;
+""", 1)
+        path.write_text(text, encoding="utf-8")
+
+
 def patch_vod_fragment() -> None:
     path = ROOT / "app/src/mobile/java/com/fongmi/android/tv/ui/fragment/VodFragment.java"
     if not path.is_file():
@@ -77,6 +121,8 @@ def patch_vod_fragment() -> None:
 
 def main() -> None:
     patch_personal_activity()
+    patch_refresh_event()
+    patch_vod_refresh_event()
     patch_vod_fragment()
     print("[home-push] injection complete")
 

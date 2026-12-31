@@ -57,6 +57,7 @@ public class PersonalSettingActivity extends BaseActivity {
         bind(binding.homeEnterLive, binding.homeEnterLiveText, PersonalSettings.HOME_ENTER_LIVE, false);
         binding.homePush.setOnClickListener(v -> {
             Setting.putHomePush(!Setting.isHomePush());
+            com.fongmi.android.tv.event.RefreshEvent.homePush();
             refreshState();
         });
         binding.recommendSource.setOnClickListener(v -> showRecommendSource());
