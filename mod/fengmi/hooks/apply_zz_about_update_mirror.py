@@ -95,7 +95,10 @@ public final class FengmiAboutDialog {
         TextView free = text(activity, "完全免费", 12);
         free.setTextColor(0xFF388E3C);
         free.setPadding(ResUtil.dp2px(9), ResUtil.dp2px(4), ResUtil.dp2px(9), ResUtil.dp2px(4));
-        free.setBackgroundResource(com.fongmi.android.tv.R.drawable.shape_item);
+        android.graphics.drawable.GradientDrawable freeBg = new android.graphics.drawable.GradientDrawable();
+        freeBg.setColor(0xFFE8F5E9);
+        freeBg.setCornerRadius(ResUtil.dp2px(12));
+        free.setBackground(freeBg);
         heading.addView(free, new LinearLayout.LayoutParams(-2, -2));
 
         String abi = Build.SUPPORTED_ABIS.length == 0 ? "unknown" : Build.SUPPORTED_ABIS[0];
