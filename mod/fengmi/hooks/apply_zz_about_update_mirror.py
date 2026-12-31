@@ -155,7 +155,7 @@ public final class FengmiAboutDialog {
         Dialog dialog = LightDialog.create(activity, null, root, 0.62f, 0.92f, 640);
         check.setOnClickListener(v -> {
             dialog.dismiss();
-            Updater.create().force().start(activity);
+            Updater.get().start(activity, true);
         });
         acknowledge.setOnClickListener(v -> dialog.dismiss());
         gear.setOnClickListener(v -> FengmiUpdateMirrorDialog.show(activity, mirrorSummary));
