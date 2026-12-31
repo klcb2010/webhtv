@@ -151,7 +151,7 @@ public class PersonalSettingActivity extends BaseActivity {
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setPadding(8, 16, 8, 16);
-        row.setBackgroundResource(R.drawable.shape_item);
+        row.setBackgroundResource(R.drawable.selector_item);
         android.widget.TextView name = new android.widget.TextView(this);
         name.setText(title);
         name.setTextColor(android.graphics.Color.WHITE);
