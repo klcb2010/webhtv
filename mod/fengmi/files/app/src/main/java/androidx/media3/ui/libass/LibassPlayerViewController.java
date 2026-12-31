@@ -238,6 +238,15 @@ public final class LibassPlayerViewController {
           typeface);
       view.setApplyEmbeddedStyles(false);
       view.setStyle(applied);
+      // 楷体系字号倍率仅作用于 EXO 普通字幕轨道；ASS 主画面仍由原生 libass 独立渲染。
+      float baseSize = 0.0533f;
+      try {
+        float configured = com.fongmi.android.tv.setting.PlayerSetting.getSubtitleTextSize();
+        if (configured > 0f) baseSize = configured;
+      } catch (Throwable ignored) {
+      }
+      float scaledSize = baseSize * com.fongmi.android.tv.setting.Setting.getEffectiveSubtitleFontScale();
+      view.setFractionalTextSize(Math.max(0.02f, Math.min(0.15f, scaledSize)));
     } catch (Throwable ignored) {
       // Never let subtitle style bookkeeping break playback.
     }

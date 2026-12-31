@@ -567,3 +567,34 @@ public class Setting {
         }
     }
 }
+
+    // EXO 楷体系字幕倍率：只对义启粗楷生效，默认 1.20x。
+    private static final float[] KAITI_SCALES = {1.00f, 1.15f, 1.20f, 1.30f};
+    private static final String[] KAITI_SCALE_LABELS = {"1.00x", "1.15x", "1.20x", "1.30x"};
+
+    public static int getKaiTiScaleIndex() {
+        int value = Prefers.getInt("subtitle_kaiti_scale_index", 2);
+        return value >= 0 && value < KAITI_SCALES.length ? value : 2;
+    }
+
+    public static void putKaiTiScaleIndex(int value) {
+        Prefers.put("subtitle_kaiti_scale_index", Math.max(0, Math.min(value, KAITI_SCALES.length - 1)));
+    }
+
+    public static float getKaiTiScaleFactor() {
+        return KAITI_SCALES[getKaiTiScaleIndex()];
+    }
+
+    public static String getKaiTiScaleLabel() {
+        return KAITI_SCALE_LABELS[getKaiTiScaleIndex()];
+    }
+
+    public static boolean isKaiTiLikeSubtitleFont() {
+        String id = getSubtitleFontId();
+        return "yiqicukai".equals(id);
+    }
+
+    public static float getEffectiveSubtitleFontScale() {
+        return isKaiTiLikeSubtitleFont() ? getKaiTiScaleFactor() : 1.0f;
+    }
+}

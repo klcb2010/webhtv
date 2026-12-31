@@ -94,6 +94,7 @@ public class PersonalSettingActivity extends BaseActivity {
         android.view.ViewGroup content = (android.view.ViewGroup) root.getChildAt(0);
         addAppearanceRow(content, "字幕字体", Setting.getSubtitleFontLabel(), v -> showSubtitleFontDialog());
         addAppearanceRow(content, "字幕颜色", Setting.getSubtitleColorLabel(), v -> showSubtitleColorDialog());
+        addAppearanceRow(content, "EXO楷体倍率", Setting.getKaiTiScaleLabel(), v -> showKaiTiScaleDialog());
     }
 
     private void addAppearanceRow(android.view.ViewGroup parent, String title, String value,
@@ -123,7 +124,7 @@ public class PersonalSettingActivity extends BaseActivity {
         row.setTag(title);
         row.setOnClickListener(v -> {
             listener.onClick(v);
-            selected.setText("字幕字体".equals(title) ? Setting.getSubtitleFontLabel() : Setting.getSubtitleColorLabel());
+            selected.setText(getAppearanceValue(title));
         });
         parent.addView(row);
     }
@@ -144,6 +145,26 @@ public class PersonalSettingActivity extends BaseActivity {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private String getAppearanceValue(String title) {
+        switch (title) {
+            case "字幕字体": return Setting.getSubtitleFontLabel();
+            case "字幕颜色": return Setting.getSubtitleColorLabel();
+            case "EXO楷体倍率": return Setting.getKaiTiScaleLabel();
+            default: return "";
+        }
+    }
+
+    private void showKaiTiScaleDialog() {
+        String[] options = {"1.00x", "1.15x", "1.20x", "1.30x"};
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("EXO楷体倍率")
+                .setSingleChoiceItems(options, Setting.getKaiTiScaleIndex(), (dialog, which) -> {
+                    Setting.putKaiTiScaleIndex(which);
+                    updateAppearanceRow("EXO楷体倍率", Setting.getKaiTiScaleLabel());
+                    dialog.dismiss();
+                }).setNegativeButton("取消", null).show();
     }
 
     private void showSubtitleFontDialog() {
