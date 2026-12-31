@@ -32,7 +32,7 @@ def patch_layout(path):
     text = path.read_text(encoding="utf-8")
     if 'android:id="@+id/videoSize"' in text:
         return
-    marker = 'android:id="@+id/change2"'
+    marker = 'android:id="@+id/parse"'
     index = text.find(marker)
     if index < 0:
         raise SystemExit(f"[video-size] change2 view missing: {path}")
@@ -141,7 +141,7 @@ def patch_video_size_order(text):
     )
     method = """    private void placeVideoSizeAfterChange() {
         android.view.ViewGroup container = mBinding.control.action.actionContainer;
-        View change = mBinding.control.action.change2;
+        View change = mBinding.control.action.parse;
         View videoSize = mBinding.control.action.videoSize;
         if (container == null || change == null || videoSize == null) return;
         if (videoSize.getParent() == container) container.removeView(videoSize);
