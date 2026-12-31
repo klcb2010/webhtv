@@ -31,7 +31,7 @@ def patch_search_runner():
         cancelFutures();
     }"""
     addition = """    // fengmi.pan-playback-priority: probe sites in priority order and stop at the first match.
-    void startFirstMatch(List<Site> sites, Function<Site, Callable<Result>> taskFactory, Consumer<Result> onResult, Consumer<SearchProgress> onProgress) {
+    void startFirstMatch(List<Site> sites, Function<Site, Callable<Result>> taskFactory, java.util.function.Predicate<com.fongmi.android.tv.bean.Vod> accept, Consumer<Result> onResult, Consumer<SearchProgress> onProgress) {
         int current = nextEpoch();
         cancelFutures();
         int total = sites.size();
@@ -45,8 +45,9 @@ def patch_search_runner():
                     Result result = taskFactory.apply(site).call();
                     int count = result == null || result.getList() == null ? 0 : result.getList().size();
                     SiteHealthStore.recordSearch(site, true, count, System.currentTimeMillis() - startedAt, "");
+                    if (result != null && result.getList() != null) result.getList().removeIf(item -> !accept.test(item));
                     onProgress.accept(SearchProgress.of(completed.incrementAndGet(), total));
-                    if (count > 0) {
+                    if (result != null && !result.getList().isEmpty()) {
                         if (epoch.get() == current) onResult.accept(result);
                         return;
                     }
@@ -77,9 +78,9 @@ def patch_site_view_model():
     }
 
     // fengmi.pan-playback-priority: use ordered search only for automatic pan fallback.
-    public void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick) {
+    public void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick, java.util.function.Predicate<com.fongmi.android.tv.bean.Vod> accept) {
         List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
-        searches.startFirstMatch(targets, site -> new SearchTask(site, keyword, quick, "1"), search::postValue, searchProgress::postValue);
+        searches.startFirstMatch(targets, site -> new SearchTask(site, keyword, quick, "1"), accept, search::postValue, searchProgress::postValue);
     }"""
     replacement = anchor + """
 
@@ -102,7 +103,7 @@ def patch_data_source():
     replacement = """    void searchContent(List<Site> sites, String keyword, boolean quick);
 
     // fengmi.pan-playback-priority
-    default void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick) {
+    default void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick, java.util.function.Predicate<com.fongmi.android.tv.bean.Vod> accept) {
         searchContent(sites, keyword, quick);
     }
 }"""
@@ -122,7 +123,7 @@ def patch_fallback_policy():
     new = """        host.onSearchStarted(keyword);
         List<Site> sites = getSearchableSites();
         if (autoFallback && com.fongmi.android.tv.setting.Setting.isPlayDirectPanPrefer()) {
-            dataSource.searchContentFirstMatch(sites, keyword, true);
+            dataSource.searchContentFirstMatch(sites, keyword, true, item -> !mismatch(item));
         } else {
             dataSource.searchContent(sites, keyword, true);
         }"""
