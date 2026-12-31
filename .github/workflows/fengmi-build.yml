@@ -342,6 +342,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y patchelf
+          chmod +x ./gradlew
           python3 scripts/sync_python_runtime.py
           ./gradlew -p chaquo/runtime assembleArm64Release assembleArm32Release \
             --no-daemon --stacktrace --console=plain
