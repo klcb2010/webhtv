@@ -57,7 +57,8 @@ def main() -> None:
                     result.setList(new ArrayList<>());
                     SpiderDebug.log("homeVideoFallback", "YouTube has no configured category");
                 }
-            }"""
+            }
+        return result;"""
     TARGET.write_text(source.replace(anchor, replacement, 1), encoding="utf-8")
     print("[youtube-home] injected TV-only first-category fallback")
 
