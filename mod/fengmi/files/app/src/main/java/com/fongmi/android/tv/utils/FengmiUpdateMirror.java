@@ -23,6 +23,22 @@ public final class FengmiUpdateMirror {
         for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(id)) return LABELS[i];
         return LABELS[0];
     }
+    public static String[] candidates(String url) {
+        java.util.LinkedHashSet<String> urls = new java.util.LinkedHashSet<>();
+        String preferred = rewrite(url);
+        if (preferred != null && !preferred.isEmpty()) urls.add(preferred);
+        if (url != null && !url.isEmpty()) urls.add(url);
+        String[] fallbacks = {
+            "https://ghproxy.net/",
+            "https://ghfast.top/",
+            "https://gh.acmsz.top/",
+            "https://gh.monlor.com/"
+        };
+        if (url != null && !url.isEmpty()) {
+            for (String base : fallbacks) urls.add(base + url);
+        }
+        return urls.toArray(new String[0]);
+    }
     public static String rewrite(String url) {
         if (url == null || url.isEmpty()) return url;
         String id = get();
