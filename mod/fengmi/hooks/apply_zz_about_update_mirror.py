@@ -53,8 +53,8 @@ def github_api(s):
 
 ABOUT_SOURCE = r'''package com.fongmi.android.tv.ui.dialog;
 
+import android.os.Build;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -69,62 +69,85 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 public final class FengmiAboutDialog {
     private FengmiAboutDialog() {}
 
+    private static TextView text(FragmentActivity activity, String value, float size) {
+        TextView view = new TextView(activity);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(0xFF333333);
+        return view;
+    }
+
     public static void show(@NonNull FragmentActivity activity) {
+        int pad = ResUtil.dp2px(22);
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = ResUtil.dp2px(22);
         root.setPadding(pad, pad, pad, ResUtil.dp2px(16));
 
-        TextView title = new TextView(activity);
-        title.setText("关于蜂蜜测试");
-        title.setTextSize(20);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        root.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout heading = new LinearLayout(activity);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setOrientation(LinearLayout.HORIZONTAL);
+        root.addView(heading, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView version = new TextView(activity);
-        version.setText("版本 " + com.fongmi.android.tv.BuildConfig.VERSION_NAME);
-        version.setTextSize(13);
+        TextView title = text(activity, "关于 WebHomeTV", 20);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView free = text(activity, "完全免费", 12);
+        free.setTextColor(0xFF388E3C);
+        free.setPadding(ResUtil.dp2px(9), ResUtil.dp2px(4), ResUtil.dp2px(9), ResUtil.dp2px(4));
+        free.setBackgroundResource(com.fongmi.android.tv.R.drawable.shape_item);
+        heading.addView(free, new LinearLayout.LayoutParams(-2, -2));
+
+        String abi = Build.SUPPORTED_ABIS.length == 0 ? "unknown" : Build.SUPPORTED_ABIS[0];
+        TextView version = text(activity, "版本 " + com.fongmi.android.tv.BuildConfig.VERSION_NAME
+                + " · " + com.fongmi.android.tv.BuildConfig.FLAVOR + "/" + abi, 13);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
-        vp.topMargin = ResUtil.dp2px(6);
+        vp.topMargin = ResUtil.dp2px(10);
         root.addView(version, vp);
 
-        TextView note = new TextView(activity);
-        note.setText("鱼壳为骨，蜂蜜 5.8.9 为基础。此版本由 klcb2010/webhtv 的 fengmi 分支维护。");
-        note.setTextSize(14);
-        note.setLineSpacing(ResUtil.dp2px(4), 1f);
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
-        np.topMargin = ResUtil.dp2px(18);
-        root.addView(note, np);
+        ViewDivider divider = new ViewDivider(activity);
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, ResUtil.dp2px(1));
+        dp.topMargin = ResUtil.dp2px(14);
+        dp.bottomMargin = ResUtil.dp2px(14);
+        root.addView(divider, dp);
+
+        TextView disclaimer = text(activity,
+                "本项目为技术学习研究项目，完全免费，不提供任何付费服务。\n\n"
+                + "本项目不提供影视内容、直播源、接口源、资源存储或内容分发，仅供技术学习研究及个人测试使用。"
+                + "请在下载安装后 24 小时内自行卸载。使用本软件产生的行为及后果由使用者自行承担。\n\n"
+                + "本项目不内置、不售卖、不传播任何影视资源；对于用户自行添加的接口、站源、插件、脚本、链接、"
+                + "网盘资源或第三方服务，本项目及维护者不承担相关责任。",
+                13);
+        disclaimer.setLineSpacing(ResUtil.dp2px(4), 1f);
+        root.addView(disclaimer, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout actions = new LinearLayout(activity);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
-        ap.topMargin = ResUtil.dp2px(20);
+        ap.topMargin = ResUtil.dp2px(18);
         root.addView(actions, ap);
 
         Button check = new Button(activity);
-        check.setText("查找更新");
+        check.setText("查更新");
         actions.addView(check, new LinearLayout.LayoutParams(0, ResUtil.dp2px(44), 1f));
 
         Button acknowledge = new Button(activity);
-        acknowledge.setText("我已悉知");
+        acknowledge.setText("已悉知");
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, ResUtil.dp2px(44), 1f);
         cp.leftMargin = ResUtil.dp2px(8);
         actions.addView(acknowledge, cp);
 
         ImageButton gear = new ImageButton(activity);
         gear.setImageResource(com.fongmi.android.tv.R.drawable.ic_remote_settings);
-        gear.setContentDescription("更新镜像设置");
+        gear.setContentDescription("更新设置");
         gear.setBackgroundResource(android.R.drawable.btn_default);
-        gear.setColorFilter(android.graphics.Color.WHITE);
+        gear.setColorFilter(0xFF555555);
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(ResUtil.dp2px(44), ResUtil.dp2px(44));
         gp.leftMargin = ResUtil.dp2px(8);
         actions.addView(gear, gp);
 
-        TextView mirrorSummary = new TextView(activity);
-        mirrorSummary.setText(FengmiUpdateMirror.label());
-
+        TextView mirrorSummary = text(activity, FengmiUpdateMirror.label(), 13);
         androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
                 .setView(root).create();
         check.setOnClickListener(v -> {
@@ -134,6 +157,13 @@ public final class FengmiAboutDialog {
         acknowledge.setOnClickListener(v -> dialog.dismiss());
         gear.setOnClickListener(v -> FengmiUpdateMirrorDialog.show(activity, mirrorSummary));
         dialog.show();
+    }
+
+    private static final class ViewDivider extends android.view.View {
+        ViewDivider(FragmentActivity activity) {
+            super(activity);
+            setBackgroundColor(0xFFE0E0E0);
+        }
     }
 }
 '''
