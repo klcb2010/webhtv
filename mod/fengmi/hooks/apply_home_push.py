@@ -49,9 +49,10 @@ def patch_refresh_event() -> None:
     }
 """, 1)
     if "HOME_PUSH" not in text:
-        text, n = re.subn(r"(public enum Type \\{[\\s\\S]*?)(\\n    \\})", lambda m: m.group(1).rstrip().rstrip(",") + ", HOME_PUSH" + m.group(2), text, count=1)
-        if not n:
+        old_enum = "HOME, CATEGORY, HISTORY, KEEP, SIZE, THEME, LIVE, DETAIL, PLAYER, SUBTITLE, DANMAKU"
+        if old_enum not in text:
             raise SystemExit("[home-push] RefreshEvent enum anchor mismatch")
+        text = text.replace(old_enum, old_enum + ", HOME_PUSH", 1)
     path.write_text(text, encoding="utf-8")
 
 
