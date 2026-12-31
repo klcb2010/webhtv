@@ -77,10 +77,6 @@ public class PersonalSettingActivity extends BaseActivity {
         binding.oneKeySync.setOnClickListener(v -> OneKeySyncDialog.create().show(this));
         binding.cspWarmup.setOnClickListener(v -> CspWarmupDialog.show(this, this::refreshState));
         binding.managePage.setOnClickListener(v -> ManagePageDialog.show(this));
-        binding.eac3SoftDecode.setOnClickListener(v -> {
-            Setting.putEac3SoftDecode(!Setting.isEac3SoftDecode());
-            refreshState();
-        });
         binding.globalToast.setOnClickListener(v -> {
             Setting.putGlobalToast(!Setting.isGlobalToast());
             refreshState();
@@ -193,7 +189,6 @@ public class PersonalSettingActivity extends BaseActivity {
         binding.loginStateSyncText.setText(on ? ("已选 " + learned + " 条") : "已关闭");
         binding.cspWarmupText.setText(getCspWarmupText());
         binding.homePushText.setText(PersonalSettings.label(Setting.isHomePush()));
-        binding.eac3SoftDecodeText.setText(PersonalSettings.label(Setting.isEac3SoftDecode()));
         binding.globalToastText.setText(PersonalSettings.label(Setting.isGlobalToast()));
         binding.liveForceExoText.setText(PersonalSettings.label(Setting.isLiveForceExo()));
     }

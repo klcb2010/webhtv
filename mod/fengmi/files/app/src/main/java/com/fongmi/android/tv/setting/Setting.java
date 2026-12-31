@@ -488,14 +488,6 @@ public class Setting {
         Prefers.put("home_push", value);
     }
 
-    /** E-AC3/AC3 音频强制走 FFmpeg 软解；默认开启。 */
-    public static boolean isEac3SoftDecode() {
-        return Prefers.getBoolean("eac3_soft_decode", true);
-    }
-
-    public static void putEac3SoftDecode(boolean value) {
-        Prefers.put("eac3_soft_decode", value);
-    }
 
     /** 全局 Toast 显示开关；默认关闭。 */
     public static boolean isGlobalToast() {
