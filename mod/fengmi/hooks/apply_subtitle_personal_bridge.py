@@ -26,7 +26,7 @@ def main() -> None:
     patch(
         event,
         '    public static void danmaku(String path) {\n',
-        '    public static void subtitleStyle() {\n'
+        '    public static void subtitleStyle() { // ' + MARK + '\n'
         '        EventBus.getDefault().post(new RefreshEvent(Type.SUBTITLE_STYLE));\n'
         '    }\n\n'
         '    public static void danmaku(String path) {\n',
