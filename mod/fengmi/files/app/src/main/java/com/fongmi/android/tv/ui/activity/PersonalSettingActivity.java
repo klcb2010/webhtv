@@ -14,6 +14,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ActivityPersonalSettingBinding;
 import com.fongmi.android.tv.fengmi.webdav.FengmiWebDavDialog;
 import com.fongmi.android.tv.setting.PersonalSettings;
+import com.fongmi.android.tv.ui.dialog.ChildLockSetupDialog;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.dialog.CspWarmupDialog;
@@ -85,7 +86,16 @@ public class PersonalSettingActivity extends BaseActivity {
             refreshState();
         });
         addSubtitleAppearanceRows();
+
         addPlaybackRuntimeRows();
+        android.view.ViewGroup personalContent = (android.view.ViewGroup) ((android.view.ViewGroup) binding.getRoot()).getChildAt(0);
+        addAppearanceRow(personalContent, "自动备份", PersonalSettings.label(Setting.isAutoBackup()), v -> {
+            Setting.putAutoBackup(!Setting.isAutoBackup());
+            updateAppearanceRow("自动备份", PersonalSettings.label(Setting.isAutoBackup()));
+        });
+        addAppearanceRow(personalContent, "家长控制", PersonalSettings.label(Setting.isChildLockEnabled()), v ->
+                ChildLockSetupDialog.show(this, () -> updateAppearanceRow("家长控制", PersonalSettings.label(Setting.isChildLockEnabled()))));
+
         refreshState();
     }
 
