@@ -566,7 +566,6 @@ public class Setting {
             return android.graphics.Typeface.SANS_SERIF;
         }
     }
-}
 
     // EXO 楷体系字幕倍率：只对义启粗楷生效，默认 1.20x。
     private static final float[] KAITI_SCALES = {1.00f, 1.15f, 1.20f, 1.30f};
