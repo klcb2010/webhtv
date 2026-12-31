@@ -401,7 +401,7 @@ jobs:
 
           with open("dist/fengmi-runtime-catalog.json", "w", encoding="utf-8") as stream:
               json.dump(catalog, stream, ensure_ascii=False, separators=(",", ":"))
-              stream.write("\\n")
+              stream.write("\n")
           print("Prepared Fengmi Python runtime 1.1.6-fengmi1 for both ABIs")
           PY
 
