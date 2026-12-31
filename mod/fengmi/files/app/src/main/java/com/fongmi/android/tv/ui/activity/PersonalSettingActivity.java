@@ -107,7 +107,7 @@ public class PersonalSettingActivity extends BaseActivity {
         android.view.ViewGroup content = (android.view.ViewGroup) root.getChildAt(0);
         addAppearanceRow(content, "字幕字体", Setting.getSubtitleFontLabel(), v -> showSubtitleFontDialog());
         addAppearanceRow(content, "字幕颜色", Setting.getSubtitleColorLabel(), v -> showSubtitleColorDialog());
-        addAppearanceRow(content, "EXO楷体倍率", Setting.getKaiTiScaleLabel(), v -> showKaiTiScaleDialog());
+        addAppearanceRow(content, "EXO楷体倍率", Setting.getKaiTiScaleLabel(), v -> cycleKaiTiScale());
     }
 
 
@@ -151,7 +151,7 @@ public class PersonalSettingActivity extends BaseActivity {
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setPadding(8, 16, 8, 16);
-        row.setBackgroundResource(android.R.drawable.list_selector_background);
+        row.setBackgroundResource(R.drawable.shape_item);
         android.widget.TextView name = new android.widget.TextView(this);
         name.setText(title);
         name.setTextColor(android.graphics.Color.WHITE);
@@ -210,15 +210,10 @@ public class PersonalSettingActivity extends BaseActivity {
         }
     }
 
-    private void showKaiTiScaleDialog() {
-        String[] options = {"1.00x", "1.15x", "1.20x", "1.30x"};
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle("EXO楷体倍率")
-                .setSingleChoiceItems(options, Setting.getKaiTiScaleIndex(), (dialog, which) -> {
-                    Setting.putKaiTiScaleIndex(which);
-                    updateAppearanceRow("EXO楷体倍率", Setting.getKaiTiScaleLabel());
-                    dialog.dismiss();
-                }).setNegativeButton("取消", null).show();
+    private void cycleKaiTiScale() {
+        int next = (Setting.getKaiTiScaleIndex() + 1) % 4;
+        Setting.putKaiTiScaleIndex(next);
+        updateAppearanceRow("EXO楷体倍率", Setting.getKaiTiScaleLabel());
     }
 
     private void showSubtitleFontDialog() {
