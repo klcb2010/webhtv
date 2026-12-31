@@ -334,6 +334,77 @@ jobs:
           sed -i "s/versionName \"5.8.9\"/versionName \"${TAG}\"/" app/build.gradle
           grep -n 'versionName' app/build.gradle
 
+      - name: Build legacy-compatible Python runtime module
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y patchelf
+          python3 scripts/sync_python_runtime.py
+          ./gradlew -p chaquo/runtime assembleArm64Release assembleArm32Release \
+            --no-daemon --stacktrace --console=plain
+          ./gradlew -p runtime \
+            -PtvRuntimeModule=python \
+            -PtvPythonVersionCode=116 \
+            -PtvPythonVersionName=1.1.6-fengmi1 \
+            assembleRelease --no-daemon --stacktrace --console=plain
+
+          mkdir -p dist
+          ARM64="$(find runtime/build/python/outputs/apk -type f -name 'runtime-python-arm64_v8a.apk' -print -quit)"
+          ARM32="$(find runtime/build/python/outputs/apk -type f -name 'runtime-python-armeabi_v7a.apk' -print -quit)"
+          test -n "$ARM64" && test -s "$ARM64" || { echo "ERROR: arm64 Python runtime APK missing"; exit 1; }
+          test -n "$ARM32" && test -s "$ARM32" || { echo "ERROR: arm32 Python runtime APK missing"; exit 1; }
+          cp "$ARM64" dist/runtime-python-1.1.6-fengmi1-arm64-v8a.apk
+          cp "$ARM32" dist/runtime-python-1.1.6-fengmi1-armeabi-v7a.apk
+
+          curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "https://api.github.com/repos/FongMi/Release/releases/tags/module" \
+            -o /tmp/fongmi-module-release.json
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import urllib.request
+
+          release = json.load(open("/tmp/fongmi-module-release.json", encoding="utf-8"))
+          asset = next((item for item in release.get("assets", []) if item.get("name") == "catalog.json"), None)
+          if asset is None:
+              raise SystemExit("ERROR: official runtime catalog asset missing")
+          request = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": "fengmi-runtime-catalog"})
+          with urllib.request.urlopen(request, timeout=60) as response:
+              catalog = json.load(response)
+          if catalog.get("schema") != 1 or not isinstance(catalog.get("modules"), list):
+              raise SystemExit("ERROR: invalid official runtime catalog")
+          module = next((item for item in catalog["modules"] if item.get("id") == "python"), None)
+          if module is None:
+              raise SystemExit("ERROR: Python runtime entry missing from catalog")
+
+          tag = os.environ["FENGMI_TAG"]
+          module["versionCode"] = 116
+          module["versionName"] = "1.1.6-fengmi1"
+          artifacts = {item.get("abi"): item for item in module.get("artifacts", [])}
+          for abi in ("arm64-v8a", "armeabi-v7a"):
+              filename = f"runtime-python-1.1.6-fengmi1-{abi}.apk"
+              path = pathlib.Path("dist") / filename
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"ERROR: missing Python runtime artifact: {path}")
+              item = artifacts.get(abi)
+              if item is None:
+                  raise SystemExit(f"ERROR: catalog ABI missing: {abi}")
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              item["size"] = path.stat().st_size
+              item["sha256"] = digest
+              item["url"] = f"https://github.com/klcb2010/webhtv/releases/download/{tag}/{filename}"
+
+          with open("dist/fengmi-runtime-catalog.json", "w", encoding="utf-8") as stream:
+              json.dump(catalog, stream, ensure_ascii=False, separators=(",", ":"))
+              stream.write("\\n")
+          print("Prepared Fengmi Python runtime 1.1.6-fengmi1 for both ABIs")
+          PY
+
       - name: Build release APK (leanback)
         shell: bash
         run: |
@@ -342,6 +413,7 @@ jobs:
           free -h || true
           df -h . || true
           time timeout 1500 ./gradlew :app:assembleLeanbackRelease \
+            -PtvRuntimeCatalog=https://github.com/klcb2010/webhtv/releases/latest/download/fengmi-runtime-catalog.json \
             --no-daemon --stacktrace --console=plain
           find app/build/outputs/apk/leanback -type f -name '*.apk' -printf '%p %s bytes\n'
 
@@ -353,6 +425,7 @@ jobs:
           free -h || true
           df -h . || true
           time timeout 1500 ./gradlew :app:assembleMobileRelease \
+            -PtvRuntimeCatalog=https://github.com/klcb2010/webhtv/releases/latest/download/fengmi-runtime-catalog.json \
             --no-daemon --stacktrace --console=plain
           find app/build/outputs/apk/mobile -type f -name '*.apk' -printf '%p %s bytes\n'
 
@@ -373,7 +446,7 @@ jobs:
           ls -la dist
           test -n "$(ls dist/*.apk 2>/dev/null)" || { echo "ERROR: no APK produced"; exit 1; }
           sha256sum dist/*.apk > dist/SHA256SUMS.txt
-          gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \
+          gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt dist/fengmi-runtime-catalog.json \
             --title "蜂蜜测试 ${TAG}" \
-            --notes "FongMi/TV 5.8.9 (5bf18d6ae8b0) + fengmi mod：包名 com.fongmi.android.test / 应用名 蜂蜜测试 / WebDAV 同步 / runtime 模块签名跳过 / libass（libmedia3ass.so）由 FongMi/media@9dae39e9 源码编译；Media3 AAR 由 Diaojiangjun/media 源码编译。" \
+            --notes "FongMi/TV 5.8.9 (5bf18d6ae8b0) + fengmi mod：包名 com.fongmi.android.test / 应用名 蜂蜜测试 / WebDAV 同步 / runtime 模块签名跳过 / libass（libmedia3ass.so）由 FongMi/media@9dae39e9 源码编译；Media3 AAR 由 Diaojiangjun/media 源码编译；Python Runtime 1.1.6-fengmi1 兼容鱼壳旧式 Spider 脚本。" \
             --latest
