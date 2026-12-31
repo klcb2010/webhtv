@@ -242,12 +242,23 @@ def patch_mobile_home() -> None:
             "            return false;\n"
             "        }",
             "mobile SMB navigation action")
-    if "protected void onResume()" not in t:
-        t = replace_once(t,
-            "    @Override\n    public boolean onNavigationItemSelected(@NonNull MenuItem item) {",
-            "    @Override\n    protected void onResume() {\n        super.onResume();\n        setNavigation();\n    }\n\n"
-            "    @Override\n    public boolean onNavigationItemSelected(@NonNull MenuItem item) {",
-            "refresh mobile navigation on resume")
+    resume_marker = "    protected void onResume() {"
+    if resume_marker not in t:
+        anchor = "    @Override\\n    public boolean onNavigationItemSelected(@NonNull MenuItem item) {"
+        method = "    @Override\\n    protected void onResume() {\\n        super.onResume();\\n        setNavigation();\\n    }\\n\\n"
+        t = replace_once(t, anchor, method + anchor, "refresh mobile navigation on resume")
+    else:
+        resume_start = t.index(resume_marker)
+        resume_end = t.find("\\n    }", resume_start)
+        if resume_end < 0:
+            raise SystemExit("[smb] mobile onResume block end missing")
+        resume_body = t[resume_start:resume_end]
+        if "setNavigation();" not in resume_body:
+            super_call = "        super.onResume();"
+            if super_call not in resume_body:
+                raise SystemExit("[smb] mobile onResume super-call missing")
+            insert_at = resume_start + resume_body.index(super_call) + len(super_call)
+            t = t[:insert_at] + "\\n        setNavigation();" + t[insert_at:]
     write(rel, t)
 
 def patch_video_activity() -> None:
