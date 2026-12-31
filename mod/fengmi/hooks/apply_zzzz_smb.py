@@ -143,7 +143,7 @@ def patch_player_setting() -> None:
     t = read(rel)
     if MARK not in t:
         t = replace_once(t, "public class PlayerSetting {",
-            "public class PlayerSetting {\\n\\n    // " + MARK + "\\n    private static volatile int runtimeEngineOverride = -1;\\n",
+            "public class PlayerSetting {\n\n    // " + MARK + "\n    private static volatile int runtimeEngineOverride = -1;\n",
             "runtime engine override field")
         anchor = "    public static int getEngine() {"
         methods = '''    public static void setRuntimeEngineOverride(int engine) {
@@ -156,7 +156,7 @@ def patch_player_setting() -> None:
 
 '''
         t = replace_once(t, anchor, methods + anchor, "runtime engine override API")
-        t = replace_once(t, anchor, anchor + "\\n        if (runtimeEngineOverride == ENGINE_EXO) return ENGINE_EXO;",
+        t = replace_once(t, anchor, anchor + "\n        if (runtimeEngineOverride == ENGINE_EXO) return ENGINE_EXO;",
                          "temporary EXO engine selection")
     write(rel, t)
 
