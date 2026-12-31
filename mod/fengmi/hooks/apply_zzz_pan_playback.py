@@ -215,6 +215,8 @@ def patch_tv_collect_fragment():
     text = once(text, anchor, anchor + "\n    private final List<Vod> mAllVideos = new ArrayList<>();", "TV CollectFragment buffer")
 
     old = """    public void addVideo(List<Vod> items) {
+        items = new java.util.ArrayList<>(items);
+        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredVods(items);
         if (checkLastSize(items) || getActivity() == null || getActivity().isFinishing()) return;
         List<ListRow> rows = new ArrayList<>();
         VodPresenter presenter = new VodPresenter(this);
