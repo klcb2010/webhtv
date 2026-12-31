@@ -153,11 +153,10 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
     }
 
     private void onKernel(View view) {
-        PlayerKernelDialog.show(this, FengmiPlayerSetting.getPlayer(), which -> {
-            mBinding.kernelText.setText(kernel[which]);
-            FengmiPlayerSetting.putPlayer(which);
-            refreshKernelRows();
-        });
+        int next = (FengmiPlayerSetting.getPlayer() + 1) % FengmiPlayerSetting.getEngineCount();
+        FengmiPlayerSetting.putPlayer(next);
+        mBinding.kernelText.setText(kernel[next]);
+        refreshKernelRows();
     }
 
     private void onScale(View view) {
