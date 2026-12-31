@@ -47,11 +47,11 @@ def updater(source):
         '''long installedAt = App.get().getPackageManager().getPackageInfo(App.get().getPackageName(), 0).lastUpdateTime;
             JSONObject release = Github.getUpdate(new JSONArray(OkHttp.string(Github.getReleases())), BuildConfig.VERSION_NAME, filename, installedAt);''')
     source = source.replace(
-        'App.post(() -> checking = false);\\n                return;',
-        'App.post(() -> { checking = false; Notify.show("已是最新版本"); });\\n                return;', 1)
+        "App.post(() -> checking = false);" + chr(10) + "                return;",
+        "App.post(() -> { checking = false; Notify.show(\"已是最新版本\"); });" + chr(10) + "                return;", 1)
     source = source.replace(
-        'App.post(() -> checking = false);\\n        }',
-        'App.post(() -> { checking = false; Notify.show("检查更新失败，请检查网络"); });\\n        }', 1)
+        "App.post(() -> checking = false);" + chr(10) + "        }",
+        "App.post(() -> { checking = false; Notify.show(\"检查更新失败，请检查网络\"); });" + chr(10) + "        }", 1)
     source = source.replace('new UpdatePackage(name, asset.optString("browser_download_url"), asset.optLong("size"),',
         'new UpdatePackage(name, FengmiUpdateMirror.rewrite(asset.optString("browser_download_url")), asset.optLong("size"),')
     imp = "import com.fongmi.android.tv.utils.FengmiUpdateMirror;\n"
