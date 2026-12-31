@@ -61,17 +61,17 @@ def patch_live_activity(path):
         applyFengmiLiveForceExo();
         super.initView(savedInstanceState);"""
     text = once(text, init, init_new, f"{path.name} initView")
-    method = f"""    // {MARK}: set before PlaybackActivity resolves the engine.
+    method = """    // @MARK@: set before PlaybackActivity resolves the engine.
     private void applyFengmiLiveForceExo() {
-        if (com.fongmi.android.tv.setting.Setting.isLiveForceExo()) {{
+        if (com.fongmi.android.tv.setting.Setting.isLiveForceExo()) {
             com.fongmi.android.tv.setting.PlayerSetting.setRuntimeEngineOverride(
                     com.fongmi.android.tv.setting.PlayerSetting.ENGINE_EXO);
-        }} else {{
+        } else {
             com.fongmi.android.tv.setting.PlayerSetting.clearRuntimeEngineOverride();
         }
-    }}
+    }
 
-"""
+""".replace("@MARK@", MARK)
     end = text.rfind("\n}")
     if end < 0:
         raise SystemExit(f"[live-force-exo] class end missing: {path}")
