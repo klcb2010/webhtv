@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">About WebHomeTV</string>
+    <string name="about_free_badge">Completely free</string>
+    <string name="about_disclaimer">本软件仅供个人学习、研究和技术交流使用。使用者应遵守所在地法律法规，尊重版权方和内容提供方的合法权益，不得将本软件用于任何侵权、盗版、传播非法内容或其他违法违规用途。\n\n严禁任何个人或组织以本软件名义进行售卖、引流、收费维护、会员服务、广告变现、盒子预装、电视盒子捆绑销售或其他任何形式的获益行为。对于将本软件内置于电视盒子、机顶盒、付费套餐或商业服务中进行销售、推广的行为，项目方明确反对并予以谴责。\n\n如你不同意以上声明，请立即停止使用并卸载本软件。</string>
+    <string name="about_check_update">查更新</string>
+    <string name="about_acknowledge">已悉知</string>
+    <string name="update_settings">更新设置</string>
+    <string name="update_settings_title">更新设置</string>
+    <string name="lut_close">关闭</string>
+    <string name="update_settings_source">更新源</string>
+    <string name="update_custom_url">自定义地址</string>
+    <string name="update_proxy_mode_full">完整 URL</string>
+    <string name="update_proxy_mode_strip">去除协议头</string>
+    <string name="update_settings_save">保存</string>
+</resources>
