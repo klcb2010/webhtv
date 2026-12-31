@@ -41,9 +41,17 @@ public final class PanSiteHelper {
 
     public static boolean isPanSite(Site site) {
         if (site == null) return false;
-        return containsAny(site.getName(), PAN_KEYS)
+        if (containsAny(site.getName(), PAN_KEYS)
                 || containsAny(site.getKey(), PAN_KEYS)
-                || containsAny(site.getApi(), PAN_KEYS);
+                || containsAny(site.getApi(), PAN_KEYS)
+                || containsAny(site.getExt(), PAN_KEYS)
+                || containsAny(site.getJar(), PAN_KEYS)
+                || containsAny(site.getClick(), PAN_KEYS)
+                || containsAny(site.getPlayUrl(), PAN_KEYS)) return true;
+        for (String category : site.getCategories()) {
+            if (containsAny(category, PAN_KEYS)) return true;
+        }
+        return false;
     }
 
     public static boolean isPanVod(Vod vod) {
