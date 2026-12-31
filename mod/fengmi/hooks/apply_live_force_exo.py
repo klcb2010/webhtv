@@ -69,7 +69,7 @@ def patch_live_activity(path):
         }} else {{
             com.fongmi.android.tv.setting.PlayerSetting.clearRuntimeEngineOverride();
         }
-    }
+    }}
 
 """
     end = text.rfind("\n}")
