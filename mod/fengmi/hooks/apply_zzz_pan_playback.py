@@ -85,8 +85,9 @@ def patch_site_view_model():
     replacement = anchor + """
 
     // fengmi.pan-playback-priority: ordered source probing is used only by automatic fallback.
-    public void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick) {
-        searches.startFirstMatch(sites, site -> new SearchTask(site, keyword, quick, "1"), search::postValue);
+    public void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick, java.util.function.Predicate<com.fongmi.android.tv.bean.Vod> accept) {
+        List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
+        searches.startFirstMatch(targets, site -> new SearchTask(site, keyword, quick, "1"), accept, search::postValue, searchProgress::postValue);
     }"""
     text = once(text, anchor, replacement, "SiteViewModel")
     text = text.replace("public class SiteViewModel extends ViewModel {", "public class SiteViewModel extends ViewModel { // " + MARK, 1)
