@@ -30,11 +30,9 @@ OLD = '''    def spider(self, name=None):
 NEW = '''    @staticmethod
     def _legacy_spider_adapter(legacy, base):
         """Adapt a pre-v4 Spider class without changing its source code."""
-        methods = (
-            "init", "homeContent", "homeVideoContent", "categoryContent",
-            "detailContent", "searchContent", "playerContent", "liveContent",
-            "proxy", "isVideoFormat", "manualVideoCheck", "action", "danmaku",
-            "destroy", "getDependence",
+        methods = tuple(
+            name for name in base.__dict__
+            if not name.startswith("_") and callable(getattr(legacy, name, None))
         )
 
         def initialize(self):
@@ -71,8 +69,9 @@ NEW = '''    @staticmethod
             "__doc__": getattr(legacy, "__doc__", None),
         }
         for name in methods:
-            if callable(getattr(legacy, name, None)):
-                namespace[name] = delegate(name)
+            namespace[name] = delegate(name)
+        if not callable(getattr(legacy, "proxy", None)) and callable(getattr(legacy, "localProxy", None)):
+            namespace["proxy"] = delegate("localProxy")
         return type("LegacySpiderAdapter", (base,), namespace)
 
     def spider(self, name=None):
