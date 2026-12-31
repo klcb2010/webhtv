@@ -596,4 +596,42 @@ public class Setting {
     public static float getEffectiveSubtitleFontScale() {
         return isKaiTiLikeSubtitleFont() ? getKaiTiScaleFactor() : 1.0f;
     }
+
+    /** 当前视频文件大小显示开关，默认开启。 */
+    public static boolean isShowVideoSize() {
+        return Prefers.getBoolean("show_video_size", true);
+    }
+
+    public static void putShowVideoSize(boolean enabled) {
+        Prefers.put("show_video_size", enabled);
+    }
+
+    /** 退出时清理缓存阈值：0=关闭，6/8/10=缓存达到对应 GB 后清理；默认 10G。 */
+    public static int getExitClearCacheGb() {
+        int value = Prefers.getInt("exit_clear_cache_gb", 10);
+        return value == 0 || value == 6 || value == 8 || value == 10 ? value : 10;
+    }
+
+    public static void putExitClearCacheGb(int gb) {
+        Prefers.put("exit_clear_cache_gb", gb == 0 || gb == 6 || gb == 8 || gb == 10 ? gb : 10);
+    }
+
+    /** 搜索并发线程数：默认 32，运行范围 1..100，个性设置提供常用档位。 */
+    public static int getSearchThread() {
+        return Math.max(1, Math.min(100, Prefers.getInt("search_thread", 32)));
+    }
+
+    public static void putSearchThread(int threads) {
+        Prefers.put("search_thread", Math.max(1, Math.min(100, threads)));
+    }
+
+    /** MPV 原画截图入口显示开关，默认开启。 */
+    public static boolean isMpvScreenshotEnabled() {
+        return Prefers.getBoolean("mpv_screenshot_enabled", true);
+    }
+
+    public static void putMpvScreenshotEnabled(boolean enabled) {
+        Prefers.put("mpv_screenshot_enabled", enabled);
+    }
+
 }

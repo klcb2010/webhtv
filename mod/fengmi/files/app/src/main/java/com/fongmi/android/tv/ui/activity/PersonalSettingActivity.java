@@ -17,13 +17,13 @@ import com.fongmi.android.tv.setting.PersonalSettings;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.dialog.CspWarmupDialog;
-import com.fongmi.android.tv.ui.dialog.DebugLogDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiDriveCheckDialog;
 import com.fongmi.android.tv.ui.dialog.FengmiLoginStateDialog;
 import com.fongmi.android.tv.ui.dialog.ManagePageDialog;
 import com.fongmi.android.tv.ui.dialog.AiConfigDialog;
 import com.fongmi.android.tv.ui.dialog.OneKeySyncDialog;
 import com.fongmi.android.tv.utils.LoginStateSync;
+import com.fongmi.android.tv.utils.ModDebugLog;
 import com.github.catvod.utils.Prefers;
 
 /**
@@ -63,12 +63,11 @@ public class PersonalSettingActivity extends BaseActivity {
         binding.recommendSource.setOnClickListener(v -> showRecommendSource());
         binding.aiConfig.setOnClickListener(v -> AiConfigDialog.show(this, config -> refreshState()));
         binding.globalHistory.setOnClickListener(v -> showGlobalHistory());
-        // 调试日志：单开关，开启时弹出调试日志窗（鱼壳行为）
+        // 播放器临时调试日志：仅当前进程有效，重启后自动关闭。
         binding.debugLog.setOnClickListener(v -> {
-            boolean next = !Setting.isDebugLog();
-            Setting.putDebugLog(next);
+            boolean next = !ModDebugLog.isRuntimeOverrideOn();
+            ModDebugLog.setRuntimeOverride(next);
             binding.debugLogText.setText(PersonalSettings.label(next));
-            if (next) DebugLogDialog.show(this);
         });
         // 登录态：点击整行打开学习/管理对话框（是否参与 WebDAV 同步在对话框里控制）
         binding.loginStateSync.setOnClickListener(v -> FengmiLoginStateDialog.show(this));
@@ -86,6 +85,7 @@ public class PersonalSettingActivity extends BaseActivity {
             refreshState();
         });
         addSubtitleAppearanceRows();
+        addPlaybackRuntimeRows();
         refreshState();
     }
 
@@ -95,6 +95,41 @@ public class PersonalSettingActivity extends BaseActivity {
         addAppearanceRow(content, "字幕字体", Setting.getSubtitleFontLabel(), v -> showSubtitleFontDialog());
         addAppearanceRow(content, "字幕颜色", Setting.getSubtitleColorLabel(), v -> showSubtitleColorDialog());
         addAppearanceRow(content, "EXO楷体倍率", Setting.getKaiTiScaleLabel(), v -> showKaiTiScaleDialog());
+    }
+
+
+    private void addPlaybackRuntimeRows() {
+        android.view.ViewGroup root = (android.view.ViewGroup) binding.getRoot();
+        android.view.ViewGroup content = (android.view.ViewGroup) root.getChildAt(0);
+        addAppearanceRow(content, "退出清理缓存", exitClearCacheLabel(), v -> cycleExitClearCache());
+        addAppearanceRow(content, "搜索线程", String.valueOf(Setting.getSearchThread()), v -> cycleSearchThread());
+        addAppearanceRow(content, "显示当前视频大小", PersonalSettings.label(Setting.isShowVideoSize()), v ->
+                Setting.putShowVideoSize(!Setting.isShowVideoSize()));
+        addAppearanceRow(content, "MPV截图", PersonalSettings.label(Setting.isMpvScreenshotEnabled()), v ->
+                Setting.putMpvScreenshotEnabled(!Setting.isMpvScreenshotEnabled()));
+    }
+
+    private String exitClearCacheLabel() {
+        int gb = Setting.getExitClearCacheGb();
+        return gb <= 0 ? "关闭" : gb + "G";
+    }
+
+    private void cycleExitClearCache() {
+        int[] options = {0, 6, 8, 10};
+        int current = Setting.getExitClearCacheGb();
+        int index = 0;
+        for (int i = 0; i < options.length; i++) if (options[i] == current) index = i;
+        Setting.putExitClearCacheGb(options[(index + 1) % options.length]);
+    }
+
+    private void cycleSearchThread() {
+        int[] options = {8, 16, 20, 32, 48, 64};
+        int current = Setting.getSearchThread();
+        int index = 0;
+        for (int i = 0; i < options.length; i++) if (options[i] == current) index = i;
+        int next = options[(index + 1) % options.length];
+        Setting.putSearchThread(next);
+        com.fongmi.android.tv.utils.Task.newSearchExecutor(next);
     }
 
     private void addAppearanceRow(android.view.ViewGroup parent, String title, String value,
@@ -152,6 +187,10 @@ public class PersonalSettingActivity extends BaseActivity {
             case "字幕字体": return Setting.getSubtitleFontLabel();
             case "字幕颜色": return Setting.getSubtitleColorLabel();
             case "EXO楷体倍率": return Setting.getKaiTiScaleLabel();
+            case "退出清理缓存": return exitClearCacheLabel();
+            case "搜索线程": return String.valueOf(Setting.getSearchThread());
+            case "显示当前视频大小": return PersonalSettings.label(Setting.isShowVideoSize());
+            case "MPV截图": return PersonalSettings.label(Setting.isMpvScreenshotEnabled());
             default: return "";
         }
     }
@@ -197,7 +236,7 @@ public class PersonalSettingActivity extends BaseActivity {
 
     private void refreshState() {
         if (binding == null) return;
-        binding.debugLogText.setText(PersonalSettings.label(Setting.isDebugLog()));
+        binding.debugLogText.setText(PersonalSettings.label(ModDebugLog.isRuntimeOverrideOn()));
         binding.globalHistoryText.setText(getGlobalHistoryText());
         binding.recommendSourceText.setText(getRecommendSourceText());
         binding.aiConfigText.setText(Setting.isAiRecommendReady() ? "已配置" : "未配置");
@@ -212,6 +251,10 @@ public class PersonalSettingActivity extends BaseActivity {
         binding.homePushText.setText(PersonalSettings.label(Setting.isHomePush()));
         binding.globalToastText.setText(PersonalSettings.label(Setting.isGlobalToast()));
         binding.liveForceExoText.setText(PersonalSettings.label(Setting.isLiveForceExo()));
+        updateAppearanceRow("退出清理缓存", exitClearCacheLabel());
+        updateAppearanceRow("搜索线程", String.valueOf(Setting.getSearchThread()));
+        updateAppearanceRow("显示当前视频大小", PersonalSettings.label(Setting.isShowVideoSize()));
+        updateAppearanceRow("MPV截图", PersonalSettings.label(Setting.isMpvScreenshotEnabled()));
     }
 
     private void showRecommendSource() {

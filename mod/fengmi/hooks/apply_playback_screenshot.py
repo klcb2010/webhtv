@@ -52,7 +52,7 @@ def patch_layout(flavor: str, path: Path) -> None:
 
 def patch_activity(flavor: str, path: Path) -> None:
     text = path.read_text(encoding="utf-8")
-    visible = "mBinding.control.action.screenshot.setVisibility(com.fongmi.android.tv.setting.PlayerSetting.isMpv() ? android.view.View.VISIBLE : android.view.View.GONE);"
+    visible = "mBinding.control.action.screenshot.setVisibility(com.fongmi.android.tv.setting.PlayerSetting.isMpv() && com.fongmi.android.tv.setting.Setting.isMpvScreenshotEnabled() ? android.view.View.VISIBLE : android.view.View.GONE);"
     imp = "import com.fongmi.android.tv.utils.PlaybackScreenshot;\n"
     anchor_import = "import com.fongmi.android.tv.utils.Notify;\n"
     if imp not in text:

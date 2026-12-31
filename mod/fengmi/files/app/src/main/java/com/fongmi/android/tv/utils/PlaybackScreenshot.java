@@ -32,10 +32,18 @@ public final class PlaybackScreenshot {
             notifyError(main, callback, "截图失败：播放器不可用");
             return;
         }
+        if (!com.fongmi.android.tv.setting.Setting.isMpvScreenshotEnabled()) {
+            notifyError(main, callback, "MPV截图已关闭");
+            return;
+        }
+        ModDebugLog.i("PlaybackScreenshot", "capture requested");
         Task.execute(() -> {
             Bitmap frame = MpvScreenshot.captureVideoFrame(activity, playerView);
             if (frame != null) saveAsync(activity, frame, callback, main);
-            else notifyError(main, callback, "截图失败：MPV 原画帧导出失败");
+            else {
+                ModDebugLog.w("PlaybackScreenshot", "MPV original-frame export failed");
+                notifyError(main, callback, "截图失败：MPV 原画帧导出失败");
+            }
         });
     }
 

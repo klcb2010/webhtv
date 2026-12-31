@@ -235,6 +235,25 @@ def patch_adapter() -> None:
     ADAPTER.write_text(text, encoding="utf-8")
     print("[search-thread] mobile aggregate tab progress label wired")
 
+
+def patch_app_search_threads() -> None:
+    app = ROOT / "app/src/main/java/com/fongmi/android/tv/App.java"
+    if not app.is_file():
+        raise SystemExit("[search-thread] ERROR: missing App.java")
+    text = app.read_text(encoding="utf-8")
+    marker = "// fengmi.search-thread"
+    if marker in text:
+        print("[search-thread] startup thread count already initialized")
+        return
+    call = "        com.fongmi.android.tv.utils.Task.newSearchExecutor(com.fongmi.android.tv.setting.Setting.getSearchThread()); // fengmi.search-thread\n"
+    anchor = "        com.fongmi.android.tv.utils.ModDebugLog.init(this); // fengmi.mod-debuglogs\n"
+    if anchor not in text:
+        anchor = "        initRuntime();\n"
+    if text.count(anchor) != 1:
+        raise SystemExit("[search-thread] ERROR: App startup anchor missing or ambiguous")
+    app.write_text(text.replace(anchor, anchor + call, 1), encoding="utf-8")
+    print("[search-thread] configured search executor restored at startup")
+
 def main() -> None:
     for path in (RUNNER, VIEW_MODEL, FRAGMENT, ADAPTER):
         if not path.is_file():
@@ -245,6 +264,7 @@ def main() -> None:
     patch_view_model()
     patch_fragment()
     patch_adapter()
+    patch_app_search_threads()
 
 if __name__ == "__main__":
     main()
