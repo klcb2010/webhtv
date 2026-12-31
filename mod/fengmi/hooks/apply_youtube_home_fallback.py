@@ -18,15 +18,16 @@ def main() -> None:
         print("[youtube-home] fallback already injected")
         return
 
-    anchor = """            if (!list.isEmpty()) result.setList(list);
-            setTypes(site, result);"""
+    anchor = """        setTypes(site, result);
+        return result;"""
     if source.count(anchor) != 1:
         raise SystemExit(
-            "[youtube-home] expected one Spider homeContent injection point, "
+            "[youtube-home] expected one homeContent result injection point, "
             f"found {source.count(anchor)}"
         )
 
-    replacement = anchor + """
+    replacement = """        setTypes(site, result);
+""" + """
             // fengmi.youtube-home-fallback: TV only; use the first real category
             // in the Jar-provided youtube_home.json order instead of Jar homeVideoContent.
             if ("YouTube".equals(site.getKey())
