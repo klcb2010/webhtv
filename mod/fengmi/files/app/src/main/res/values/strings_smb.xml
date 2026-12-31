@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setting_smb_entry">Local SMB playback entry</string>
+    <string name="home_smb">Browse</string>
+    <string name="home_smb_order">SMB browse</string>
+    <string name="smb_browser_title">LAN SMB playback</string>
+    <string name="smb_scan">Scan local network</string>
+    <string name="smb_scanning">Scanning local network SMB devices…</string>
+    <string name="smb_no_servers">No SMB devices found. Check that devices are on the same LAN</string>
+    <string name="smb_auth_title">SMB sign in</string>
+    <string name="smb_username">Username</string>
+    <string name="smb_password">Password</string>
+    <string name="smb_domain">Domain (optional)</string>
+    <string name="smb_login">Connect</string>
+    <string name="smb_auth_failed">Login failed. Check the username, password or share permissions</string>
+    <string name="smb_connect_failed">Failed to connect to SMB device</string>
+    <string name="smb_no_shares">No accessible shares found</string>
+    <string name="smb_no_files">This folder is empty</string>
+    <string name="smb_play_video_only">This file type cannot be played</string>
+    <string name="smb_parent">Parent folder</string>
+    <string name="smb_server_count">Found %1$d SMB device(s)</string>
+    <string name="smb_manual_share">Share not listed? Enter its name</string>
+    <string name="smb_share_name">Share name</string>
+    <string name="smb_open_share">Open share</string>
+    <string name="smb_local_network_permission">SMB playback needs local network access. Allow the permission and try again.</string>
+</resources>
