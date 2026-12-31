@@ -634,4 +634,49 @@ public class Setting {
         Prefers.put("mpv_screenshot_enabled", enabled);
     }
 
+
+    // ---------- 自动备份 ----------
+    public static boolean isAutoBackup() {
+        return Prefers.getBoolean("auto_backup", false);
+    }
+
+    public static void putAutoBackup(boolean enabled) {
+        Prefers.put("auto_backup", enabled);
+    }
+
+    // ---------- 家长控制：启动密码锁 ----------
+    public static boolean isChildLockEnabled() {
+        return Prefers.getBoolean("child_lock_enabled", false);
+    }
+
+    public static void putChildLockEnabled(boolean enabled) {
+        Prefers.put("child_lock_enabled", enabled);
+    }
+
+    public static String getChildLockPasswordHash() {
+        return Prefers.getString("child_lock_password_hash", "");
+    }
+
+    public static void putChildLockPasswordHash(String hash) {
+        Prefers.put("child_lock_password_hash", hash == null ? "" : hash);
+    }
+
+    public static String hashChildLockPassword(String password) {
+        if (password == null || password.isEmpty()) return "";
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(password.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder(digest.length * 2);
+            for (byte b : digest) result.append(String.format("%02x", b));
+            return result.toString();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    public static boolean verifyChildLockPassword(String password) {
+        String saved = getChildLockPasswordHash();
+        return saved != null && !saved.isEmpty() && saved.equalsIgnoreCase(hashChildLockPassword(password));
+    }
+
 }
