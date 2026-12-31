@@ -76,8 +76,8 @@ for path in (
                 path + " Setting import",
             )
         start_pattern = re.compile(
-            r"(?m)^([ \t]*)startPlayer\(getHistoryKey\(\), result, isUseParse\(\), "
-            r"getSite\(\)\.getTimeout\(\), buildMetadata\(\)(?:, mInitialPlaybackPosition)?\);\n"
+            r"(?m)^([ \t]*)startPlayer\(getHistoryKey\(\), result, useParse, "
+            r"getSite\(\)\.getTimeout\(\), startPositionMs, metadata\);\n"
         )
         text, count = start_pattern.subn(
             lambda match: match.group(0) + match.group(1) + "refreshVideoSizeAfterStart();\n",
@@ -85,12 +85,6 @@ for path in (
         )
         if count == 0:
             raise SystemExit(f"[video-size] startPlayer marker missing: {path}")
-        text = add_before(
-            text,
-            "        syncKaraokePosition();\n",
-            "        refreshVideoSizeAfterStart();\n",
-            path + " onResume",
-        )
         method = """    private int videoSizeRequestToken;
 
     private void refreshVideoSizeAfterStart() {
@@ -119,7 +113,10 @@ for path in (
     }
 
 """
-        text = add_before(text, "    private void setPlayerKernel() {", method, path + " methods")
+        class_end = text.rfind("\n}")
+        if class_end < 0:
+            raise SystemExit(f"[video-size] class end missing: {path}")
+        text = text[:class_end] + "\n" + method + text[class_end:]
         return text
     edit(path, patch_video_activity)
 
@@ -150,12 +147,11 @@ def patch_video_size_order(text):
     }
 
 """
-    text = add_before(
-        text,
-        "    private void setPlayerKernel() {",
-        method,
-        "video size placement method",
-    )
+    if "private void placeVideoSizeAfterChange()" not in text:
+        class_end = text.rfind("\n}")
+        if class_end < 0:
+            raise SystemExit("[video-size] class end missing while adding placement method")
+        text = text[:class_end] + "\n" + method + text[class_end:]
     return text
 
 
