@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="child_lock_gate_message">请输入家长控制密码以继续使用。</string>
+    <string name="child_lock_password_hint">请输入密码</string>
+    <string name="child_lock_toggle_password">显示或隐藏密码</string>
+    <string name="child_lock_exit">退出应用</string>
+    <string name="child_lock_unlock">解锁</string>
+    <string name="child_lock_enable">启用家长控制</string>
+    <string name="child_lock_password_confirm_hint">请再次输入密码</string>
+    <string name="child_lock_setup_hint">设置家长控制密码</string>
+    <string name="child_lock_cancel">取消</string>
+    <string name="child_lock_save">保存</string>
+</resources>
