@@ -5,15 +5,10 @@ import android.content.ContentValues;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
-import android.view.PixelCopy;
-import android.view.SurfaceView;
-import android.view.TextureView;
-import android.view.View;
 
 import androidx.annotation.Nullable;
 import androidx.media3.ui.PlayerView;
@@ -56,13 +51,8 @@ public final class PlaybackScreenshot {
             }
             Task.execute(() -> {
                 Bitmap frame = captureMpv(activity, playerView);
-                if (frame != null) {
-                    saveAsync(activity, frame, callback, main);
-                } else {
-                    // Some MPV output paths cannot export screenshot-to-file.
-                    // Fall back to copying the displayed SurfaceView/TextureView frame.
-                    main.post(() -> captureSurface(activity, playerView, callback, main));
-                }
+                if (frame != null) saveAsync(activity, frame, callback, main);
+                else notifyError(main, callback, "截图失败：MPV 原画帧导出失败");
             });
         };
         if (Looper.myLooper() == Looper.getMainLooper()) start.run();
@@ -72,15 +62,20 @@ public final class PlaybackScreenshot {
     private static Bitmap captureMpv(Activity activity, PlayerView playerView) {
         File out = null;
         try {
-            out = new File(activity.getCacheDir(), "fengmi_shot_" + System.currentTimeMillis() + ".png");
+            out = new File(activity.getCacheDir(), "mpv_shot_" + System.currentTimeMillis() + ".png");
             if (out.exists()) out.delete();
-            String[] command = {"screenshot-to-file", out.getAbsolutePath(), "video"};
-            boolean invoked = invokeMpvCommand(command);
-            if (!invoked) invoked = invokePlayerCommand(playerView, command);
-            if (!invoked) return null;
-            long deadline = System.currentTimeMillis() + 800;
+
+            // Keep the same original-frame export sequence as the working MPV branch.
+            boolean ok = tryMpvLibCommand(new String[]{"screenshot-to-file", out.getAbsolutePath(), "video"});
+            if (!ok) ok = tryMpvLibCommand(new String[]{"screenshot-to-file", out.getAbsolutePath()});
+            if (!ok && playerView != null) ok = tryPlayerCommand(playerView, out.getAbsolutePath());
+            if (!ok) return null;
+
+            long deadline = System.currentTimeMillis() + 1200;
             while ((!out.isFile() || out.length() < 32) && System.currentTimeMillis() < deadline) {
-                try { Thread.sleep(40); } catch (InterruptedException e) {
+                try {
+                    Thread.sleep(40);
+                } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return null;
                 }
@@ -93,98 +88,46 @@ public final class PlaybackScreenshot {
             return null;
         } finally {
             if (out != null) {
-                try {
-                    out.delete();
-                } catch (Throwable ignored) {
-                }
+                try { out.delete(); } catch (Throwable ignored) {}
             }
         }
     }
 
-    private static boolean invokeMpvCommand(String[] command) {
+    private static boolean tryMpvLibCommand(String[] command) {
         String[] classes = {
-                "androidx.media3.mpvplayer.MPVLib",
+                "dev.jdtech.mpv.MPVLib",
                 "is.xyz.mpv.MPVLib",
-                "dev.jdtech.mpv.MPVLib"
+                "androidx.media3.mpvplayer.MPVLib"
         };
         for (String name : classes) {
             try {
                 Class<?> type = Class.forName(name);
                 Method method = type.getMethod("command", String[].class);
-                Object result = method.invoke(null, (Object) command);
-                return !(result instanceof Number) || ((Number) result).intValue() >= 0;
+                method.invoke(null, (Object) command);
+                return true;
             } catch (Throwable ignored) {
             }
         }
         return false;
     }
 
-    private static boolean invokePlayerCommand(PlayerView playerView, String[] command) {
+    private static boolean tryPlayerCommand(PlayerView playerView, String path) {
         try {
             Object player = playerView.getPlayer();
-            if (player == null) return false;
+            if (player == null || !player.getClass().getName().toLowerCase(Locale.ROOT).contains("mpv")) {
+                return false;
+            }
             for (Method method : player.getClass().getMethods()) {
+                if (!"command".equals(method.getName())) continue;
                 Class<?>[] types = method.getParameterTypes();
-                if ("command".equals(method.getName()) && types.length == 1 && types[0].isArray()) {
-                    method.invoke(player, (Object) command);
+                if (types.length == 1 && types[0].isArray()) {
+                    method.invoke(player, (Object) new String[]{"screenshot-to-file", path, "video"});
                     return true;
                 }
             }
         } catch (Throwable ignored) {
         }
         return false;
-    }
-
-    private static void captureSurface(Activity activity, PlayerView playerView,
-                                       Callback callback, Handler main) {
-        View surface = playerView.getVideoSurfaceView();
-        if (surface == null) {
-            notifyError(main, callback, "截图失败：视频画面不可用");
-            return;
-        }
-        surface.post(() -> {
-            if (surface instanceof TextureView) {
-                try {
-                    Bitmap bitmap = ((TextureView) surface).getBitmap();
-                    if (bitmap != null && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
-                        saveAsync(activity, bitmap, callback, main);
-                        return;
-                    }
-                } catch (Throwable ignored) {
-                }
-                notifyError(main, callback, "截图失败：无法读取视频画面");
-                return;
-            }
-            if (!(surface instanceof SurfaceView) || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-                notifyError(main, callback, "当前设备不支持视频画面截图");
-                return;
-            }
-            int width = surface.getWidth();
-            int height = surface.getHeight();
-            if (width <= 0 || height <= 0) {
-                notifyError(main, callback, "截图失败：视频画面尺寸无效");
-                return;
-            }
-            Bitmap bitmap;
-            try {
-                bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            } catch (Throwable e) {
-                notifyError(main, callback, "截图失败：无法分配图像");
-                return;
-            }
-            try {
-                PixelCopy.request((SurfaceView) surface, bitmap, result -> {
-                    if (result == PixelCopy.SUCCESS) saveAsync(activity, bitmap, callback, main);
-                    else {
-                        bitmap.recycle();
-                        notifyError(main, callback, "截图失败：读取视频画面失败");
-                    }
-                }, main);
-            } catch (Throwable e) {
-                bitmap.recycle();
-                notifyError(main, callback, "截图失败：读取视频画面失败");
-            }
-        });
     }
 
     private static void saveAsync(Activity activity, Bitmap bitmap, Callback callback, Handler main) {
