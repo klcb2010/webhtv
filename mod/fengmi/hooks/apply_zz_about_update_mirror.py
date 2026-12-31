@@ -31,7 +31,7 @@ def clean_settings_java(s):
     return s
 
 def about_action(s, flavor):
-    imp = "import com.fongmi.android.tv.ui.dialog.FengmiAboutDialog;\n"
+    imp = "import com.fongmi.android.tv.ui.dialog.AboutDialog;\n"
     if imp not in s:
         anchor = "import com.fongmi.android.tv.ui.dialog."
         pos = s.find(anchor)
@@ -40,7 +40,7 @@ def about_action(s, flavor):
         s = s[:pos] + imp + s[pos:]
     old = "private void onVersion(View view) {\n        Updater.get().start(" + ("requireActivity()" if flavor == "mobile" else "this") + ", true);\n    }"
     activity = "requireActivity()" if flavor == "mobile" else "this"
-    new = "private void onVersion(View view) {\n        FengmiAboutDialog.show(" + activity + ");\n    }"
+    new = "private void onVersion(View view) {\n        AboutDialog.show(" + activity + ", () -> Updater.get().start(" + activity + ", true));\n    }"
     if old in s:
         return s.replace(old, new, 1)
     if new in s:
