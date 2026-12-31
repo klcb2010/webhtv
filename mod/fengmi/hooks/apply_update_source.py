@@ -16,7 +16,7 @@ def patch(path, transform, label):
 def github(source):
     source = source.replace('private static final String REPO = "FongMi/Release";', 'private static final String REPO = "klcb2010/webhtv";')
     source = source.replace('        return "https://api.github.com/repos/" + REPO + "/releases?per_page=100";',
-        '        return FengmiUpdateMirror.rewrite("https://api.github.com/repos/" + REPO + "/releases?per_page=100");')
+        '        return FengmiUpdateMirror.rewrite("https://github.com/" + REPO + "/releases/latest/download/fengmi-update.json");')
     start = source.index("    public static JSONObject getUpdate(")
     end = source.index("    private static boolean isNewer(", start)
     method = '''    public static JSONObject getUpdate(JSONArray releases, String currentVersion, String filename, long installedAt) {
