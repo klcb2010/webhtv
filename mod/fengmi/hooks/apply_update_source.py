@@ -20,7 +20,14 @@ def github(source):
     start = source.index("    public static JSONObject getUpdate(")
     end = source.index("    private static boolean isNewer(", start)
     method = '''    public static JSONObject getUpdate(JSONArray releases, String currentVersion, String filename, long installedAt) {
-        String prefix = "fengmi-" + currentVersion + "-";
+        String version = currentVersion == null ? "" : currentVersion;
+        if (version.startsWith("fengmi-")) version = version.substring("fengmi-".length());
+        int suffix = version.indexOf('-');
+        if (suffix >= 0) version = version.substring(0, suffix);
+        if (!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")) {
+            throw new IllegalArgumentException("Invalid Fengmi app version: " + currentVersion);
+        }
+        String prefix = "fengmi-" + version + "-";
         JSONObject selected = null;
         long newest = installedAt;
         for (int i = 0; i < releases.length(); i++) {
@@ -45,13 +52,17 @@ def updater(source):
     source = source.replace(
         'JSONObject release = Github.getUpdate(new JSONArray(OkHttp.string(Github.getReleases())), BuildConfig.VERSION_NAME, filename);',
         '''long installedAt = App.get().getPackageManager().getPackageInfo(App.get().getPackageName(), 0).lastUpdateTime;
-            JSONObject release = Github.getUpdate(new JSONArray(OkHttp.string(Github.getReleases())), BuildConfig.VERSION_NAME, filename, installedAt);''')
+            JSONArray releases = new JSONArray(getReleaseMetadata());
+            JSONObject release = Github.getUpdate(releases, BuildConfig.VERSION_NAME, filename, installedAt);''')
     source = source.replace(
         "App.post(() -> checking = false);" + chr(10) + "                return;",
         "App.post(() -> { checking = false; Notify.show(\"已是最新版本\"); });" + chr(10) + "                return;", 1)
     source = source.replace(
         "App.post(() -> checking = false);" + chr(10) + "        }",
-        "App.post(() -> { checking = false; Notify.show(\"检查更新失败，请检查网络\"); });" + chr(10) + "        }", 1)
+        '''String reason = e.getMessage();
+            if (reason == null || reason.trim().isEmpty()) reason = e.getClass().getSimpleName();
+            final String detail = reason.length() > 72 ? reason.substring(0, 72) : reason;
+            App.post(() -> { checking = false; Notify.show("检查更新失败：" + detail); });''' + chr(10) + "        }", 1)
     source = source.replace('new UpdatePackage(name, asset.optString("browser_download_url"), asset.optLong("size"),',
         'new UpdatePackage(name, FengmiUpdateMirror.rewrite(asset.optString("browser_download_url")), asset.optLong("size"),')
     imp = "import com.fongmi.android.tv.utils.FengmiUpdateMirror;\n"
@@ -59,6 +70,25 @@ def updater(source):
         anchor = "import com.fongmi.android.tv.utils.Github;\n"
         if anchor not in source: raise SystemExit("[update-source] Updater Github import anchor missing")
         source = source.replace(anchor, anchor + imp, 1)
+    helper = """    private String getReleaseMetadata() throws IOException {
+        IOException last = null;
+        for (String url : FengmiUpdateMirror.candidates(Github.getReleases())) {
+            try {
+                String body = OkHttp.string(url);
+                new JSONArray(body);
+                return body;
+            } catch (Exception e) {
+                last = e instanceof IOException ? (IOException) e : new IOException(e);
+            }
+        }
+        throw last == null ? new IOException("No GitHub release endpoint available") : last;
+    }
+
+"""
+    anchor = "    private void checkRelease() {"
+    if source.count(anchor) != 1:
+        raise SystemExit("[update-source] Updater.checkRelease anchor mismatch")
+    source = source.replace(anchor, helper + anchor, 1)
     return source
 
 def add_mirror_row(layout):
