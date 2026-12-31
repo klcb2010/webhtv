@@ -97,7 +97,7 @@ for path in (
         mBinding.control.action.videoSize.post(() -> {
             if (requestToken != videoSizeRequestToken || isFinishing() || isDestroyed()
                     || !Setting.isShowVideoSize() || service() == null) return;
-            PlayerManager current = player();
+            com.fongmi.android.tv.player.PlayerManager current = player();
             if (current == null) return;
             VideoSizeProbe.query(this, current.getUrl(), current.getHeaders(), size -> runOnUiThread(() -> {
                 if (requestToken != videoSizeRequestToken || isFinishing() || isDestroyed()
