@@ -45,7 +45,11 @@ def patch_search_runner():
                     Result result = taskFactory.apply(site).call();
                     int count = result == null || result.getList() == null ? 0 : result.getList().size();
                     SiteHealthStore.recordSearch(site, true, count, System.currentTimeMillis() - startedAt, "");
-                    if (result != null && result.getList() != null) result.getList().removeIf(item -> !accept.test(item));
+                    if (result != null && result.getList() != null) {
+                        java.util.List<com.fongmi.android.tv.bean.Vod> matched = new java.util.ArrayList<>(result.getList());
+                        matched.removeIf(item -> !accept.test(item));
+                        result.setList(matched);
+                    }
                     onProgress.accept(SearchProgress.of(completed.incrementAndGet(), total));
                     if (result != null && !result.getList().isEmpty()) {
                         if (epoch.get() == current) onResult.accept(result);
@@ -237,7 +241,7 @@ def patch_tv_collect_fragment():
     }"""
     new = """    public void addVideo(List<Vod> items) {
         if (items == null || items.isEmpty() || getActivity() == null || getActivity().isFinishing()) return;
-        int selected = mBinding.recycler.getSelectedPosition();
+        int selected = Math.max(0, mBinding.recycler.getSelectedPosition());
         mAllVideos.addAll(items);
         com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredVods(mAllVideos);
         mAdapter.clear();
