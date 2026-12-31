@@ -201,6 +201,8 @@ public class PersonalSettingActivity extends BaseActivity {
             case "搜索线程": return String.valueOf(Setting.getSearchThread());
             case "显示当前视频大小": return PersonalSettings.label(Setting.isShowVideoSize());
             case "MPV截图": return PersonalSettings.label(Setting.isMpvScreenshotEnabled());
+            case "自动备份": return PersonalSettings.label(Setting.isAutoBackup());
+            case "家长控制": return PersonalSettings.label(Setting.isChildLockEnabled());
             default: return "";
         }
     }
@@ -265,6 +267,8 @@ public class PersonalSettingActivity extends BaseActivity {
         updateAppearanceRow("搜索线程", String.valueOf(Setting.getSearchThread()));
         updateAppearanceRow("显示当前视频大小", PersonalSettings.label(Setting.isShowVideoSize()));
         updateAppearanceRow("MPV截图", PersonalSettings.label(Setting.isMpvScreenshotEnabled()));
+        updateAppearanceRow("自动备份", PersonalSettings.label(Setting.isAutoBackup()));
+        updateAppearanceRow("家长控制", PersonalSettings.label(Setting.isChildLockEnabled()));
     }
 
     private void showRecommendSource() {
