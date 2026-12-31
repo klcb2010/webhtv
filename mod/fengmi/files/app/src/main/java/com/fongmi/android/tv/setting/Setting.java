@@ -645,6 +645,24 @@ public class Setting {
     }
 
     // ---------- 家长控制：启动密码锁 ----------
+    /** Android 版本兼容的外部文件访问检查，自动备份只在有写入权限时执行。 */
+    public static boolean hasFileAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (android.os.Environment.isExternalStorageManager()) return true;
+            if (Build.VERSION.SDK_INT >= 33) {
+                try {
+                    if (androidx.core.content.ContextCompat.checkSelfPermission(App.get(), "android.permission.READ_MEDIA_IMAGES") == android.content.pm.PackageManager.PERMISSION_GRANTED) return true;
+                    if (androidx.core.content.ContextCompat.checkSelfPermission(App.get(), "android.permission.READ_MEDIA_VIDEO") == android.content.pm.PackageManager.PERMISSION_GRANTED) return true;
+                    if (androidx.core.content.ContextCompat.checkSelfPermission(App.get(), "android.permission.READ_MEDIA_AUDIO") == android.content.pm.PackageManager.PERMISSION_GRANTED) return true;
+                } catch (Throwable ignored) {
+                }
+            }
+            return false;
+        }
+        return androidx.core.content.ContextCompat.checkSelfPermission(App.get(), android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                && androidx.core.content.ContextCompat.checkSelfPermission(App.get(), android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     public static boolean isChildLockEnabled() {
         return Prefers.getBoolean("child_lock_enabled", false);
     }
