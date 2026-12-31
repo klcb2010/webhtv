@@ -5,7 +5,6 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.view.LayoutInflater;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -15,7 +14,6 @@ import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
-import com.fongmi.android.tv.databinding.DialogExitConfirmBinding;
 import com.fongmi.android.tv.utils.ResUtil;
 
 public final class ExitConfirmDialog extends DialogFragment {
@@ -38,18 +36,48 @@ public final class ExitConfirmDialog extends DialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
-        DialogExitConfirmBinding binding = DialogExitConfirmBinding.inflate(LayoutInflater.from(requireContext()));
+        android.widget.LinearLayout root = new android.widget.LinearLayout(requireContext());
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        root.setPadding(ResUtil.dp2px(28), ResUtil.dp2px(24), ResUtil.dp2px(28), ResUtil.dp2px(18));
+        root.setBackgroundColor(Color.WHITE);
+        android.widget.TextView title = new android.widget.TextView(requireContext());
+        title.setText("退出应用？");
+        title.setTextColor(Color.BLACK);
+        title.setTextSize(20);
+        root.addView(title);
+        android.widget.TextView message = new android.widget.TextView(requireContext());
+        message.setText("确定要退出当前应用吗？");
+        message.setTextColor(Color.DKGRAY);
+        message.setTextSize(15);
+        android.widget.LinearLayout.LayoutParams mp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+        mp.topMargin = ResUtil.dp2px(12);
+        root.addView(message, mp);
+        android.widget.LinearLayout actions = new android.widget.LinearLayout(requireContext());
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        android.widget.TextView negative = new android.widget.TextView(requireContext());
+        negative.setText("取消");
+        negative.setTextColor(Color.DKGRAY);
+        negative.setPadding(ResUtil.dp2px(18), ResUtil.dp2px(12), ResUtil.dp2px(18), ResUtil.dp2px(12));
+        android.widget.TextView positive = new android.widget.TextView(requireContext());
+        positive.setText("退出");
+        positive.setTextColor(Color.BLACK);
+        positive.setPadding(ResUtil.dp2px(18), ResUtil.dp2px(12), ResUtil.dp2px(18), ResUtil.dp2px(12));
+        actions.addView(negative);
+        actions.addView(positive);
+        android.widget.LinearLayout.LayoutParams ap = new android.widget.LinearLayout.LayoutParams(-1, -2);
+        ap.topMargin = ResUtil.dp2px(16);
+        root.addView(actions, ap);
         Dialog dialog = new Dialog(requireContext());
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setContentView(binding.getRoot());
+        dialog.setContentView(root);
         dialog.setCanceledOnTouchOutside(false);
-        binding.negative.setOnClickListener(view -> dismiss());
-        binding.positive.setOnClickListener(view -> {
+        negative.setOnClickListener(view -> dismiss());
+        positive.setOnClickListener(view -> {
             Runnable confirm = onConfirm;
             dismissAllowingStateLoss();
             if (confirm != null) confirm.run();
         });
-        dialog.setOnShowListener(view -> binding.positive.requestFocus());
+        dialog.setOnShowListener(view -> positive.requestFocus());
         return dialog;
     }
 
