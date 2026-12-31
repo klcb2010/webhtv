@@ -85,6 +85,13 @@ public final class AndroidFontConfig {
         }
     }
 
+    /** Returns the personal-settings font as a native MPV/Exo font item. */
+    @Nullable
+    public static synchronized ExternalFont.Item getSelectedFont() {
+        File file = ensureDefaultFont();
+        return file == null ? null : ExternalFont.find(file.getName());
+    }
+
     @Nullable
     public static synchronized File prepare() {
         File output = Path.mpv(FONTS_CONF);

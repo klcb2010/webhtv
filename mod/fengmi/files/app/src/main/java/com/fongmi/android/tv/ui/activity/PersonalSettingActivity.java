@@ -15,6 +15,9 @@ import com.fongmi.android.tv.databinding.ActivityPersonalSettingBinding;
 import com.fongmi.android.tv.fengmi.webdav.FengmiWebDavDialog;
 import com.fongmi.android.tv.setting.PersonalSettings;
 import com.fongmi.android.tv.ui.dialog.ChildLockSetupDialog;
+import com.fongmi.android.tv.event.RefreshEvent;
+import com.fongmi.android.tv.player.subtitle.AndroidFontConfig;
+import com.fongmi.android.tv.setting.SubtitleSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.dialog.CspWarmupDialog;
@@ -224,6 +227,8 @@ public class PersonalSettingActivity extends BaseActivity {
                 .setTitle("字幕字体")
                 .setSingleChoiceItems(options, Setting.getSubtitleFontIndex(), (dialog, which) -> {
                     Setting.putSubtitleFontIndex(which);
+                    SubtitleSetting.putFont(AndroidFontConfig.getSelectedFont());
+                    RefreshEvent.subtitleStyle();
                     updateAppearanceRow("字幕字体", Setting.getSubtitleFontLabel());
                     dialog.dismiss();
                 }).setNegativeButton("取消", null).show();
@@ -235,6 +240,9 @@ public class PersonalSettingActivity extends BaseActivity {
                 .setTitle("字幕颜色")
                 .setSingleChoiceItems(options, Setting.getSubtitleColorIndex(), (dialog, which) -> {
                     Setting.putSubtitleColorIndex(which);
+                    SubtitleSetting.putStyleMode(SubtitleSetting.STYLE_CUSTOM);
+                    SubtitleSetting.putTextColor(Setting.getSubtitleColorArgb());
+                    RefreshEvent.subtitleStyle();
                     updateAppearanceRow("字幕颜色", Setting.getSubtitleColorLabel());
                     dialog.dismiss();
                 }).setNegativeButton("取消", null).show();

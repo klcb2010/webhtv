@@ -22,10 +22,6 @@ CONFIRM = """    private void confirmExitHome() {
         } catch (Throwable ignored) {
             finish();
         }
-        try {
-            android.os.Process.killProcess(android.os.Process.myPid());
-        } catch (Throwable ignored) {
-        }
     }
 
 """
