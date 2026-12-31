@@ -75,12 +75,6 @@ def patch_site_view_model():
     anchor = """    public void searchContent(List<Site> sites, String keyword, boolean quick) {
         List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
         searches.start(targets, site -> new SearchTask(site, keyword, quick, "1"), search::postValue, searchProgress::postValue);
-    }
-
-    // fengmi.pan-playback-priority: use ordered search only for automatic pan fallback.
-    public void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick, java.util.function.Predicate<com.fongmi.android.tv.bean.Vod> accept) {
-        List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
-        searches.startFirstMatch(targets, site -> new SearchTask(site, keyword, quick, "1"), accept, search::postValue, searchProgress::postValue);
     }"""
     replacement = anchor + """
 
@@ -89,7 +83,7 @@ def patch_site_view_model():
         List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
         searches.startFirstMatch(targets, site -> new SearchTask(site, keyword, quick, "1"), accept, search::postValue, searchProgress::postValue);
     }"""
-    text = once(text, anchor, replacement, "SiteViewModel")
+        text = once(text, anchor, replacement, "SiteViewModel")
     text = text.replace("public class SiteViewModel extends ViewModel {", "public class SiteViewModel extends ViewModel { // " + MARK, 1)
     path.write_text(text, encoding="utf-8")
 
