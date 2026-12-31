@@ -336,7 +336,7 @@ def patch_personal_settings() -> None:
                 () -> Setting.putHomeVodAutoLoad(!Setting.isHomeVodAutoLoad()), Setting::isHomeVodAutoLoad, false);
         addTvHomeSwitchRow(content, "锁定首页源", Setting.isHomeSiteLock(),
                 () -> Setting.putHomeSiteLock(!Setting.isHomeSiteLock()), Setting::isHomeSiteLock, false);
-        addTvHomeActionRow(content, "首页功能按钮调序", "配置", this::showHomeButtonDialog);
+        addTvHomeActionRow(content, "首页功能按钮调序", "配置", view -> showHomeButtonDialog());
     }
 
     private void addTvHomeSwitchRow(android.view.ViewGroup parent, String title, boolean initial,
