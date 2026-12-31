@@ -40,6 +40,10 @@ def add_tv(text: str) -> str:
 
     private void tryOpenDefaultLive() {
         if (homeLiveOpened || isFinishing() || isDestroyed()) return;
+        try {
+            if (com.fongmi.android.tv.utils.ChildLock.needsGate()) return;
+        } catch (Throwable ignored) {
+        }
         homeLiveOpened = true;
         try {
             if (!com.fongmi.android.tv.setting.Setting.isHomeEnterLive()) return;
@@ -71,6 +75,10 @@ def add_mobile(text: str) -> str:
 
     private void tryOpenDefaultLive() {
         if (homeLiveOpened || isFinishing() || isDestroyed()) return;
+        try {
+            if (com.fongmi.android.tv.utils.ChildLock.needsGate()) return;
+        } catch (Throwable ignored) {
+        }
         homeLiveOpened = true;
         try {
             if (!com.fongmi.android.tv.setting.Setting.isHomeEnterLive()) return;
