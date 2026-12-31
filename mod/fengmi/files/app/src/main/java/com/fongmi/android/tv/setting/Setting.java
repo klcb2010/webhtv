@@ -515,4 +515,62 @@ public class Setting {
         Prefers.put("live_force_exo", value);
     }
 
-}
+
+    // 字幕外观设置：沿用 MPV 分支的索引和默认值，旧配置不存在时默认黄字/义启粗楷。
+    private static final int[] SUBTITLE_COLORS = {
+            0xFFFFFF00, 0xFFFFFFFF, 0xFF00FFFF, 0xFF00FF00,
+            0xFFFF4444, 0xFFFF9800, 0xFFFF80AB
+    };
+    private static final String[] SUBTITLE_COLOR_LABELS = {"黄", "白", "青", "绿", "红", "橙", "粉"};
+    private static final String[] SUBTITLE_FONT_IDS = {
+            "yiqicukai", "huipianheyuan", "fangzhengzhunyuan", "system", "zhuziAyuanD"
+    };
+    private static final String[] SUBTITLE_FONT_LABELS = {
+            "义启粗楷", "汇片和圆", "方正准圆", "系统默认", "筑紫A圆D"
+    };
+
+    public static int getSubtitleColorIndex() {
+        int value = Prefers.getInt("subtitle_color_index", 0);
+        return value >= 0 && value < SUBTITLE_COLORS.length ? value : 0;
+    }
+
+    public static void putSubtitleColorIndex(int value) {
+        Prefers.put("subtitle_color_index", value >= 0 && value < SUBTITLE_COLORS.length ? value : 0);
+    }
+
+    public static int getSubtitleColorArgb() {
+        return SUBTITLE_COLORS[getSubtitleColorIndex()];
+    }
+
+    public static String getSubtitleColorLabel() {
+        return SUBTITLE_COLOR_LABELS[getSubtitleColorIndex()];
+    }
+
+    public static int getSubtitleFontIndex() {
+        int value = Prefers.getInt("subtitle_font_index", 0);
+        return value >= 0 && value < SUBTITLE_FONT_IDS.length ? value : 0;
+    }
+
+    public static void putSubtitleFontIndex(int value) {
+        Prefers.put("subtitle_font_index", value >= 0 && value < SUBTITLE_FONT_IDS.length ? value : 0);
+    }
+
+    public static String getSubtitleFontId() {
+        return SUBTITLE_FONT_IDS[getSubtitleFontIndex()];
+    }
+
+    public static String getSubtitleFontLabel() {
+        return SUBTITLE_FONT_LABELS[getSubtitleFontIndex()];
+    }
+
+    public static android.graphics.Typeface getSubtitleTypeface() {
+        try {
+            String id = getSubtitleFontId();
+            if ("system".equals(id)) return android.graphics.Typeface.SANS_SERIF;
+            java.io.File file = new java.io.File(App.get().getFilesDir(), "subtitle_fonts/" + id + ".ttf");
+            if (file.isFile() && file.length() > 1000) return android.graphics.Typeface.createFromFile(file);
+            return android.graphics.Typeface.createFromAsset(App.get().getAssets(), "fonts/" + id + ".ttf");
+        } catch (Throwable ignored) {
+            return android.graphics.Typeface.SANS_SERIF;
+        }
+    }

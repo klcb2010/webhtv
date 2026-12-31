@@ -89,7 +89,66 @@ public class PersonalSettingActivity extends BaseActivity {
             Setting.putLiveForceExo(!Setting.isLiveForceExo());
             refreshState();
         });
+        addSubtitleAppearanceRows();
         refreshState();
+    }
+
+    private void addSubtitleAppearanceRows() {
+        android.view.ViewGroup root = (android.view.ViewGroup) binding.getRoot();
+        android.view.ViewGroup content = (android.view.ViewGroup) root.getChildAt(0);
+        addAppearanceRow(content, "字幕字体", Setting.getSubtitleFontLabel(), this::showSubtitleFontDialog);
+        addAppearanceRow(content, "字幕颜色", Setting.getSubtitleColorLabel(), this::showSubtitleColorDialog);
+    }
+
+    private void addAppearanceRow(android.view.ViewGroup parent, String title, String value,
+                                  android.view.View.OnClickListener listener) {
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(8, 16, 8, 16);
+        row.setBackgroundResource(com.fongmi.android.tv.R.drawable.shape_item);
+        android.widget.TextView name = new android.widget.TextView(this);
+        name.setText(title);
+        name.setTextColor(android.graphics.Color.WHITE);
+        name.setTextSize(16);
+        name.setLayoutParams(new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.TextView selected = new android.widget.TextView(this);
+        selected.setText(value);
+        selected.setTextColor(android.graphics.Color.WHITE);
+        selected.setTextSize(16);
+        selected.setTag(title);
+        row.addView(name);
+        row.addView(selected);
+        android.widget.LinearLayout.LayoutParams params =
+                new android.widget.LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = 16;
+        row.setLayoutParams(params);
+        row.setFocusable(true);
+        row.setOnClickListener(v -> {
+            listener.onClick(v);
+            selected.setText("字幕字体".equals(title) ? Setting.getSubtitleFontLabel() : Setting.getSubtitleColorLabel());
+        });
+        parent.addView(row);
+    }
+
+    private void showSubtitleFontDialog() {
+        String[] options = {"义启粗楷", "汇片和圆", "方正准圆", "系统默认", "筑紫A圆D"};
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("字幕字体")
+                .setSingleChoiceItems(options, Setting.getSubtitleFontIndex(), (dialog, which) -> {
+                    Setting.putSubtitleFontIndex(which);
+                    dialog.dismiss();
+                }).setNegativeButton("取消", null).show();
+    }
+
+    private void showSubtitleColorDialog() {
+        String[] options = {"黄", "白", "青", "绿", "红", "橙", "粉"};
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("字幕颜色")
+                .setSingleChoiceItems(options, Setting.getSubtitleColorIndex(), (dialog, which) -> {
+                    Setting.putSubtitleColorIndex(which);
+                    dialog.dismiss();
+                }).setNegativeButton("取消", null).show();
     }
 
     @Override

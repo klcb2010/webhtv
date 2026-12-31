@@ -34,6 +34,34 @@ public final class AndroidFontConfig {
 
     @Nullable
     private static File ensureDefaultFont() {
+        String fontId = "yiqicukai";
+        try { fontId = com.fongmi.android.tv.setting.Setting.getSubtitleFontId(); } catch (Throwable ignored) {}
+        if ("system".equals(fontId)) return null;
+        String assetName = fontId + ".ttf";
+        File directory = ExternalFont.getDirectory();
+        File selected = new File(directory, assetName);
+        if (selected.isFile() && selected.length() > 1000) return selected;
+        if (!directory.exists() && !directory.mkdirs()) return null;
+        File temporarySelected = new File(directory, assetName + ".tmp");
+        try (InputStream input = App.get().getAssets().open("fonts/" + assetName);
+             FileOutputStream output = new FileOutputStream(temporarySelected)) {
+            byte[] buffer = new byte[16384];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            output.flush();
+            output.getFD().sync();
+            if (temporarySelected.length() < 1000 || !temporarySelected.renameTo(selected)) return null;
+            return selected;
+        } catch (IOException | SecurityException e) {
+            return null;
+        } finally {
+            Path.clear(temporarySelected);
+        }
+    }
+
+    /* legacy default-font copy retained for backwards compatibility */
+    @Nullable
+    private static File ensureDefaultFontLegacy() {
         File directory = ExternalFont.getDirectory();
         File target = new File(directory, DEFAULT_FONT_FILE);
         if (target.isFile() && target.length() > 1000) return target;
