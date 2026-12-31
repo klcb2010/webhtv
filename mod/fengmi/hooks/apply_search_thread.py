@@ -24,7 +24,7 @@ import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.setting.SiteHealthStore;
-import com.github.catvod.utils.Task;
+import com.fongmi.android.tv.utils.Task;
 import com.google.common.util.concurrent.FluentFuture;
 import com.google.common.util.concurrent.MoreExecutors;
 

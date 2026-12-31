@@ -25,13 +25,18 @@ def patch(path):
             if package_line is None:
                 raise SystemExit(f"[exit-cache] package declaration missing: {path}")
             text = text.replace(package_line, package_line + "\n\n" + IMPORT, 1)
-    anchor = "        VodConfig.get().clear();\n"
+    method_start = text.find("protected void onDestroy()")
+    if method_start < 0:
+        raise SystemExit(f"[exit-cache] onDestroy method missing: {path.name}")
+    super_call = "super.onDestroy();"
+    call_at = text.find(super_call, method_start)
+    if call_at < 0 or text.find(super_call, call_at + len(super_call)) >= 0:
+        raise SystemExit(f"[exit-cache] onDestroy super-call anchor mismatch: {path.name}")
     call = ("        if (ExitClearCachePolicy.shouldRun(isFinishing(), isChangingConfigurations())) {\n"
             "            ExitClearCachePolicy.runAsync(); " + MARK + "\n"
             "        }\n")
-    if text.count(anchor) != 1:
-        raise SystemExit(f"[exit-cache] VodConfig cleanup anchor mismatch: {path.name}")
-    path.write_text(text.replace(anchor, anchor + call, 1), encoding="utf-8")
+    text = text[:call_at] + call + text[call_at:]
+    path.write_text(text, encoding="utf-8")
     print("[exit-cache] patched", path.name)
 
 def main():
