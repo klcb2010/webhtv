@@ -24,7 +24,7 @@ def github(source):
         if (version.startsWith("fengmi-")) version = version.substring("fengmi-".length());
         int suffix = version.indexOf('-');
         if (suffix >= 0) version = version.substring(0, suffix);
-        if (!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")) {
+        if (!version.matches("[0-9]+\\\\.[0-9]+\\\\.[0-9]+")) {
             throw new IllegalArgumentException("Invalid Fengmi app version: " + currentVersion);
         }
         String prefix = "fengmi-" + version + "-";
