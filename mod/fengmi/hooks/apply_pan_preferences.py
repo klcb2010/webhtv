@@ -176,8 +176,8 @@ def patch_tv_collect():
  p.write_text(t,encoding="utf-8")
  rel="app/src/leanback/java/com/fongmi/android/tv/ui/fragment/CollectFragment.java"
  p,t=get(rel)
- a="    public void addVideo(List<com.fongmi.android.tv.bean.Vod> items) {\n        if (checkLastSize(items)"
- b="    public void addVideo(List<com.fongmi.android.tv.bean.Vod> items) {\n        items = new java.util.ArrayList<>(items);\n        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredVods(items);\n        if (checkLastSize(items)"
+ a="    public void addVideo(List<Vod> items) {\n        if (checkLastSize(items)"
+ b="    public void addVideo(List<Vod> items) {\n        items = new java.util.ArrayList<>(items);\n        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredVods(items);\n        if (checkLastSize(items)"
  if "sortPreferredVods(items)" not in t:t=once(t,a,b,"TV fragment addVideo")
  p.write_text(t,encoding="utf-8")
  rel="app/src/leanback/java/com/fongmi/android/tv/ui/adapter/CollectAdapter.java"
