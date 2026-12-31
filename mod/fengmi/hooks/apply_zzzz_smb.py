@@ -278,7 +278,7 @@ def patch_video_activity() -> None:
 def patch_tv_home_and_icon() -> None:
     rel = "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java"
     t = read(rel)
-    old = "        } else if (id == R.string.home_setting) SettingActivity.start(this);"
+    old = "        else if (id == R.string.home_setting) SettingActivity.start(this);"
     new = "        } else if (id == R.string.home_smb) com.fongmi.android.tv.ui.activity.SmbBrowserActivity.start(this);\n" + old
     t = replace_once(t, old, new, "TV SMB function action")
     write(rel, t)
