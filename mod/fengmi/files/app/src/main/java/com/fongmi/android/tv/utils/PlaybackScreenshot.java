@@ -1,83 +1,50 @@
 package com.fongmi.android.tv.utils;
 
 import android.os.Build;
-
 import android.app.Activity;
 import android.content.ContentValues;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
-
 import androidx.annotation.Nullable;
 import androidx.media3.ui.PlayerView;
-
-import com.fongmi.android.tv.setting.PlayerSetting;
 import com.github.catvod.utils.Task;
-
 import java.io.File;
 import java.io.OutputStream;
-import java.lang.reflect.Method;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** EXO surface capture and MPV original-frame capture for the playback toolbar. */
+/** MPV original-frame capture for the playback toolbar. */
 public final class PlaybackScreenshot {
-
     public interface Callback {
         void onSuccess();
         void onError(String message);
     }
+    private PlaybackScreenshot() {}
 
-    private PlaybackScreenshot() {
-    }
-
-    public static void capture(@Nullable Activity activity, @Nullable PlayerView playerView,
-                               @Nullable Callback callback) {
+    public static void capture(@Nullable Activity activity, @Nullable PlayerView playerView, @Nullable Callback callback) {
         Handler main = new Handler(Looper.getMainLooper());
         if (activity == null || activity.isFinishing() || playerView == null) {
             notifyError(main, callback, "截图失败：播放器不可用");
             return;
         }
-        Runnable start = () -> {
-            // The Media3 PlayerView may expose a wrapper class whose name does not contain
-            // "mpv". Use the same engine preference that controls the playback decoder menu.
-            boolean mpv = PlayerSetting.getPlayer() == PlayerSetting.MPV;
-            if (!mpv) {
-                notifyError(main, callback, "仅 MPV 解码支持原画截图");
-                return;
-            }
-            Task.execute(() -> {
-                Bitmap frame = captureMpv(activity, playerView);
-                if (frame != null) saveAsync(activity, frame, callback, main);
-                else notifyError(main, callback, "截图失败：MPV 原画帧导出失败");
-            });
-        };
-        if (Looper.myLooper() == Looper.getMainLooper()) start.run();
-        else main.post(start);
-    }
-
-    private static Bitmap captureMpv(Activity activity, PlayerView playerView) {
-        // Use the exact original-frame exporter from the working MPV branch.
-        return MpvScreenshot.captureVideoFrame(activity, playerView);
+        Task.execute(() -> {
+            Bitmap frame = MpvScreenshot.captureVideoFrame(activity, playerView);
+            if (frame != null) saveAsync(activity, frame, callback, main);
+            else notifyError(main, callback, "截图失败：MPV 原画帧导出失败");
+        });
     }
 
     private static void saveAsync(Activity activity, Bitmap bitmap, Callback callback, Handler main) {
         Task.execute(() -> {
             boolean saved = false;
-            try {
-                saved = savePng(activity, bitmap) != null;
-            } catch (Throwable ignored) {
-            } finally {
-                try {
-                    bitmap.recycle();
-                } catch (Throwable ignored) {
-                }
-            }
+            try { saved = savePng(activity, bitmap) != null; }
+            catch (Throwable ignored) {}
+            finally { try { bitmap.recycle(); } catch (Throwable ignored) {} }
             boolean success = saved;
             main.post(() -> {
                 if (callback == null) return;
@@ -97,8 +64,7 @@ public final class PlaybackScreenshot {
             values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Fengmi");
             values.put(MediaStore.Images.Media.IS_PENDING, 1);
         } else {
-            File directory = new File(Environment.getExternalStoragePublicDirectory(
-                    Environment.DIRECTORY_PICTURES), "Fengmi");
+            File directory = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Fengmi");
             if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory()) return null;
             values.put(MediaStore.Images.Media.DATA, new File(directory, name).getAbsolutePath());
         }
@@ -106,10 +72,7 @@ public final class PlaybackScreenshot {
         if (uri == null) return null;
         boolean ok = false;
         try (OutputStream output = activity.getContentResolver().openOutputStream(uri)) {
-            if (output != null) {
-                ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
-                output.flush();
-            }
+            if (output != null) { ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, output); output.flush(); }
         } finally {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ContentValues update = new ContentValues();
@@ -120,10 +83,7 @@ public final class PlaybackScreenshot {
         }
         return ok ? uri : null;
     }
-
     private static void notifyError(Handler main, Callback callback, String message) {
-        main.post(() -> {
-            if (callback != null) callback.onError(message);
-        });
+        main.post(() -> { if (callback != null) callback.onError(message); });
     }
 }
