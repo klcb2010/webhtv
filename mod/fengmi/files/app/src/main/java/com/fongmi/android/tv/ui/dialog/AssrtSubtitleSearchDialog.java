@@ -11,7 +11,6 @@ import androidx.fragment.app.FragmentActivity;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Sub;
-import com.fongmi.android.tv.player.PlayerHelper;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.subtitle.AssrtSubtitleMatch;
 import com.fongmi.android.tv.utils.Notify;
@@ -167,8 +166,7 @@ public final class AssrtSubtitleSearchDialog {
                         return;
                     }
                     String display = AssrtSubtitleMatch.displayNameForKeyword(item, query);
-                    String format = PlayerHelper.getSubtitleMimeType(item.name);
-                    if (TextUtils.isEmpty(format)) format = PlayerHelper.getSubtitleMimeType(file.getName());
+                    String format = null;
                     AssrtSubtitleMatch.applyToPlayer(player, file, display, item.lang, format);
                     Notify.show(activity.getString(R.string.subtitle_manual_applied, display));
                 });
