@@ -55,6 +55,10 @@ public class PersonalSettingActivity extends BaseActivity {
         bind(binding.playBackToDetail, binding.playBackToDetailText, PersonalSettings.PLAY_BACK_TO_DETAIL, true);
         bind(binding.autoCheckUpdate, binding.autoCheckUpdateText, PersonalSettings.AUTO_CHECK_UPDATE, false);
         bind(binding.homeEnterLive, binding.homeEnterLiveText, PersonalSettings.HOME_ENTER_LIVE, false);
+        binding.homePush.setOnClickListener(v -> {
+            Setting.putHomePush(!Setting.isHomePush());
+            refreshState();
+        });
         binding.recommendSource.setOnClickListener(v -> showRecommendSource());
         binding.aiConfig.setOnClickListener(v -> AiConfigDialog.show(this, config -> refreshState()));
         binding.globalHistory.setOnClickListener(v -> showGlobalHistory());
@@ -95,6 +99,7 @@ public class PersonalSettingActivity extends BaseActivity {
         }
         binding.loginStateSyncText.setText(on ? ("已选 " + learned + " 条") : "已关闭");
         binding.cspWarmupText.setText(getCspWarmupText());
+        binding.homePushText.setText(PersonalSettings.label(Setting.isHomePush()));
     }
 
     private void showRecommendSource() {

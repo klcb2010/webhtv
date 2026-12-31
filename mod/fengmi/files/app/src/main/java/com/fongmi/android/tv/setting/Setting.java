@@ -479,4 +479,13 @@ public class Setting {
     public static void putUpdateOciMirror(String value) { Prefers.put("update_oci_mirror", value); }
     public static String getUpdateOciMirrorUrl() { return Prefers.getString("update_oci_mirror_url"); }
     public static void putUpdateOciMirrorUrl(String value) { Prefers.put("update_oci_mirror_url", value); }
+    /** 手机端首页推送/链接悬浮按钮；默认开启，保持 MPV 分支行为。 */
+    public static boolean isHomePush() {
+        return Prefers.getBoolean("home_push", true);
+    }
+
+    public static void putHomePush(boolean value) {
+        Prefers.put("home_push", value);
+    }
+
 }
