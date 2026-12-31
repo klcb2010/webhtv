@@ -183,8 +183,8 @@ jobs:
           if removed == 0:
               print("MPVLib entries absent; AAR already uses external MPVLib source")
 
-          # Keep the MPV AAR's bundled libc++_shared.so unchanged. The host-library
-          # digest gate is handled by apply_mpv_hostlib.py for the known-working runtime.
+          # Keep the MPV AAR's bundled libc++_shared.so unchanged and retain
+          # RuntimeModule.verifyHostLibrary digest validation; never bypass ABI checks.
 
           PY
 
