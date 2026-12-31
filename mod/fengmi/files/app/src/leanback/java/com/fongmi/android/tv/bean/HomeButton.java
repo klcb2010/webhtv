@@ -49,7 +49,38 @@ public class HomeButton implements Diffable<HomeButton> {
     }
 
     public static List<HomeButton> getButtons() {
-        return ensureSetting(parse(Prefers.getString(KEY_BUTTON, getDefaultButtons())));
+        List<HomeButton> items = parse(Prefers.getString(KEY_BUTTON, getDefaultButtons()));
+        // When the home history row is hidden, keep a direct History entry in the function bar.
+        if (!Setting.isHomeHistory()) {
+            boolean hasHistory = false;
+            for (HomeButton button : items) {
+                if (button.getId() == ID_HISTORY) {
+                    hasHistory = true;
+                    break;
+                }
+            }
+            if (!hasHistory) {
+                HomeButton history = null;
+                for (HomeButton button : all()) {
+                    if (button.getId() == ID_HISTORY) {
+                        history = button;
+                        break;
+                    }
+                }
+                if (history != null) {
+                    int settingIndex = items.size();
+                    for (int i = 0; i < items.size(); i++) {
+                        if (isSetting(items.get(i))) {
+                            settingIndex = i;
+                            break;
+                        }
+                    }
+                    items.add(settingIndex, history);
+                    save(KEY_BUTTON, getMap(items));
+                }
+            }
+        }
+        return ensureSetting(items);
     }
 
     public static List<HomeButton> getVisibleButtons() {
