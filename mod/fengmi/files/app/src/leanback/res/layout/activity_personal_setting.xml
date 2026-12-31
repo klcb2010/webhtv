@@ -38,7 +38,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="首页推送开关（手机）"
+                android:text="首页推送开关"
                 android:textColor="@color/white"
                 android:textSize="18sp" />
 
@@ -265,7 +265,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="自动检查更新（关闭常规检查时生效）"
+                android:text="自动检查更新"
                 android:textColor="@color/white"
                 android:textSize="18sp" />
 
@@ -293,7 +293,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="启动进入直播（下次启动生效）"
+                android:text="启动进入直播"
                 android:textColor="@color/white"
                 android:textSize="18sp" />
 
