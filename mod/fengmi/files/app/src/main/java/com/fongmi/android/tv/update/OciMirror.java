@@ -28,13 +28,6 @@ public final class OciMirror {
         return PRESETS[0];
     }
 
-    public static String resolve(String id, String customUrl, OciArtifact artifact) {
-        Preset preset = find(id);
-        if (DIRECT.equals(preset.id)) return artifact.getRegistryOrigin();
-        if (CUSTOM.equals(preset.id)) return UpdateUrl.requireHttpsOrigin(customUrl);
-        return preset.baseUrl;
-    }
-
     public static final class Preset {
 
         public final String id;
