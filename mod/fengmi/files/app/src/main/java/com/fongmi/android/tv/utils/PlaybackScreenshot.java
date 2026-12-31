@@ -46,7 +46,7 @@ public final class PlaybackScreenshot {
         Runnable start = () -> {
             // The Media3 PlayerView may expose a wrapper class whose name does not contain
             // "mpv". Use the same engine preference that controls the playback decoder menu.
-            boolean mpv = PlayerSetting.isMpv();
+            boolean mpv = PlayerSetting.getPlayer() == PlayerSetting.MPV;
             if (!mpv) {
                 notifyError(main, callback, "仅 MPV 解码支持原画截图");
                 return;
@@ -62,74 +62,8 @@ public final class PlaybackScreenshot {
     }
 
     private static Bitmap captureMpv(Activity activity, PlayerView playerView) {
-        File out = null;
-        try {
-            out = new File(activity.getCacheDir(), "mpv_shot_" + System.currentTimeMillis() + ".png");
-            if (out.exists()) out.delete();
-
-            // Keep the same original-frame export sequence as the working MPV branch.
-            boolean ok = tryMpvLibCommand(new String[]{"screenshot-to-file", out.getAbsolutePath(), "video"});
-            if (!ok) ok = tryMpvLibCommand(new String[]{"screenshot-to-file", out.getAbsolutePath()});
-            if (!ok && playerView != null) ok = tryPlayerCommand(playerView, out.getAbsolutePath());
-            if (!ok) return null;
-
-            long deadline = System.currentTimeMillis() + 1200;
-            while ((!out.isFile() || out.length() < 32) && System.currentTimeMillis() < deadline) {
-                try {
-                    Thread.sleep(40);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return null;
-                }
-            }
-            if (!out.isFile() || out.length() < 32) return null;
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inPreferredConfig = Bitmap.Config.ARGB_8888;
-            return BitmapFactory.decodeFile(out.getAbsolutePath(), options);
-        } catch (Throwable ignored) {
-            return null;
-        } finally {
-            if (out != null) {
-                try { out.delete(); } catch (Throwable ignored) {}
-            }
-        }
-    }
-
-    private static boolean tryMpvLibCommand(String[] command) {
-        String[] classes = {
-                "dev.jdtech.mpv.MPVLib",
-                "is.xyz.mpv.MPVLib",
-                "androidx.media3.mpvplayer.MPVLib"
-        };
-        for (String name : classes) {
-            try {
-                Class<?> type = Class.forName(name);
-                Method method = type.getMethod("command", String[].class);
-                method.invoke(null, (Object) command);
-                return true;
-            } catch (Throwable ignored) {
-            }
-        }
-        return false;
-    }
-
-    private static boolean tryPlayerCommand(PlayerView playerView, String path) {
-        try {
-            Object player = playerView.getPlayer();
-            if (player == null || !player.getClass().getName().toLowerCase(Locale.ROOT).contains("mpv")) {
-                return false;
-            }
-            for (Method method : player.getClass().getMethods()) {
-                if (!"command".equals(method.getName())) continue;
-                Class<?>[] types = method.getParameterTypes();
-                if (types.length == 1 && types[0].isArray()) {
-                    method.invoke(player, (Object) new String[]{"screenshot-to-file", path, "video"});
-                    return true;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
+        // Use the exact original-frame exporter from the working MPV branch.
+        return MpvScreenshot.captureVideoFrame(activity, playerView);
     }
 
     private static void saveAsync(Activity activity, Bitmap bitmap, Callback callback, Handler main) {
