@@ -54,6 +54,7 @@ def github_api(s):
 ABOUT_SOURCE = r'''package com.fongmi.android.tv.ui.dialog;
 
 import android.os.Build;
+import android.app.Dialog;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.ImageButton;
@@ -64,7 +65,6 @@ import androidx.fragment.app.FragmentActivity;
 import com.fongmi.android.tv.Updater;
 import com.fongmi.android.tv.utils.FengmiUpdateMirror;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 public final class FengmiAboutDialog {
     private FengmiAboutDialog() {}
@@ -81,6 +81,7 @@ public final class FengmiAboutDialog {
         int pad = ResUtil.dp2px(22);
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundResource(com.fongmi.android.tv.R.drawable.shape_shell_proxy_dialog);
         root.setPadding(pad, pad, pad, ResUtil.dp2px(16));
 
         LinearLayout heading = new LinearLayout(activity);
@@ -151,14 +152,14 @@ public final class FengmiAboutDialog {
         actions.addView(gear, gp);
 
         TextView mirrorSummary = text(activity, FengmiUpdateMirror.label(), 13);
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
-                .setView(root).create();
+        Dialog dialog = LightDialog.create(activity, null, root, 0.62f, 0.92f, 640);
         check.setOnClickListener(v -> {
             dialog.dismiss();
-            Updater.get().start(activity, true);
+            Updater.create().force().start(activity);
         });
         acknowledge.setOnClickListener(v -> dialog.dismiss());
         gear.setOnClickListener(v -> FengmiUpdateMirrorDialog.show(activity, mirrorSummary));
+        dialog.setCanceledOnTouchOutside(false);
         dialog.show();
     }
 
