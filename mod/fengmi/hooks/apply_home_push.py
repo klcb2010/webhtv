@@ -49,7 +49,7 @@ def patch_refresh_event() -> None:
     }
 """, 1)
     enum_start = text.find("public enum Type")
-    enum_end = text.find("\\n    }", enum_start) if enum_start >= 0 else -1
+    enum_end = text.find(chr(10) + "    }", enum_start) if enum_start >= 0 else -1
     if enum_start < 0 or enum_end < 0:
         raise SystemExit("[home-push] RefreshEvent enum block missing")
     enum_block = text[enum_start:enum_end]
