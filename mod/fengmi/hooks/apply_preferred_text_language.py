@@ -22,10 +22,10 @@ def main() -> None:
         return
 
     pattern = re.compile(
-        r"(?m)^(?P<indent>[ \\t]*)"
-        r"(?:DefaultTrackSelector\\.)?Parameters\\.Builder\\s+"
-        r"(?P<builder>[A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*"
-        r"trackSelector\\.buildUponParameters\\(\\);\\s*$"
+        r"(?m)^(?P<indent>[ \t]*)"
+        r"(?:DefaultTrackSelector\.)?Parameters\.Builder\s+"
+        r"(?P<builder>[A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*"
+        r"trackSelector\.buildUponParameters\(\);\s*$"
     )
     matches = list(pattern.finditer(text))
     if len(matches) != 1:
@@ -38,9 +38,9 @@ def main() -> None:
     line = (
         f"{match.group('indent')}{match.group('builder')}.setPreferredTextLanguages("
         "com.fongmi.android.tv.player.track.LangUtil.getPreferredTextLanguages()); "
-        f"// {MARK}\\n"
+        f"// {MARK}\n"
     )
-    text = text[:match.end()] + "\\n" + line.rstrip("\\n") + text[match.end():]
+    text = text[:match.end()] + "\n" + line + text[match.end():]
     SOURCE.write_text(text, encoding="utf-8")
 
     verified = SOURCE.read_text(encoding="utf-8")
