@@ -465,4 +465,18 @@ public class Setting {
         Prefers.put("auto_check_update", value);
     }
 
+
+    // Update source preferences used by the fish-style update settings dialog.
+    public static String getUpdateSource() { return Prefers.getString("update_source", "oci"); }
+    public static void putUpdateSource(String value) { Prefers.put("update_source", value); }
+    public static String getUpdateGithubProxy() { return Prefers.getString("update_github_proxy", "github"); }
+    public static void putUpdateGithubProxy(String value) { Prefers.put("update_github_proxy", value); }
+    public static String getUpdateGithubProxyUrl() { return Prefers.getString("update_github_proxy_url"); }
+    public static void putUpdateGithubProxyUrl(String value) { Prefers.put("update_github_proxy_url", value); }
+    public static String getUpdateGithubProxyMode() { return Prefers.getString("update_github_proxy_mode", "full"); }
+    public static void putUpdateGithubProxyMode(String value) { Prefers.put("update_github_proxy_mode", value); }
+    public static String getUpdateOciMirror() { return Prefers.getString("update_oci_mirror", "dockerproxy"); }
+    public static void putUpdateOciMirror(String value) { Prefers.put("update_oci_mirror", value); }
+    public static String getUpdateOciMirrorUrl() { return Prefers.getString("update_oci_mirror_url"); }
+    public static void putUpdateOciMirrorUrl(String value) { Prefers.put("update_oci_mirror_url", value); }
 }
