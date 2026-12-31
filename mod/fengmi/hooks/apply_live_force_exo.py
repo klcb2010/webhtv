@@ -63,10 +63,10 @@ def patch_live_activity(path):
     text = once(text, init, init_new, f"{path.name} initView")
     method = f"""    // {MARK}: set before PlaybackActivity resolves the engine.
     private void applyFengmiLiveForceExo() {
-        if (com.fongmi.android.tv.setting.Setting.isLiveForceExo()) {
+        if (com.fongmi.android.tv.setting.Setting.isLiveForceExo()) {{
             com.fongmi.android.tv.setting.PlayerSetting.setRuntimeEngineOverride(
                     com.fongmi.android.tv.setting.PlayerSetting.ENGINE_EXO);
-        } else {
+        }} else {{
             com.fongmi.android.tv.setting.PlayerSetting.clearRuntimeEngineOverride();
         }
     }
