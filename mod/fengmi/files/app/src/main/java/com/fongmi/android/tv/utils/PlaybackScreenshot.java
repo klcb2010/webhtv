@@ -56,8 +56,13 @@ public final class PlaybackScreenshot {
             }
             Task.execute(() -> {
                 Bitmap frame = captureMpv(activity, playerView);
-                if (frame != null) saveAsync(activity, frame, callback, main);
-                else notifyError(main, callback, "截图失败：MPV 单帧导出失败");
+                if (frame != null) {
+                    saveAsync(activity, frame, callback, main);
+                } else {
+                    // Some MPV output paths cannot export screenshot-to-file.
+                    // Fall back to copying the displayed SurfaceView/TextureView frame.
+                    main.post(() -> captureSurface(activity, playerView, callback, main));
+                }
             });
         };
         if (Looper.myLooper() == Looper.getMainLooper()) start.run();
@@ -72,7 +77,15 @@ public final class PlaybackScreenshot {
             String[] command = {"screenshot-to-file", out.getAbsolutePath(), "video"};
             boolean invoked = invokeMpvCommand(command);
             if (!invoked) invoked = invokePlayerCommand(playerView, command);
-            if (!invoked || !out.isFile() || out.length() < 32) return null;
+            if (!invoked) return null;
+            long deadline = System.currentTimeMillis() + 800;
+            while ((!out.isFile() || out.length() < 32) && System.currentTimeMillis() < deadline) {
+                try { Thread.sleep(40); } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+            }
+            if (!out.isFile() || out.length() < 32) return null;
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inPreferredConfig = Bitmap.Config.ARGB_8888;
             return BitmapFactory.decodeFile(out.getAbsolutePath(), options);
@@ -98,8 +111,8 @@ public final class PlaybackScreenshot {
             try {
                 Class<?> type = Class.forName(name);
                 Method method = type.getMethod("command", String[].class);
-                method.invoke(null, (Object) command);
-                return true;
+                Object result = method.invoke(null, (Object) command);
+                return !(result instanceof Number) || ((Number) result).intValue() >= 0;
             } catch (Throwable ignored) {
             }
         }
