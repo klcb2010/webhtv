@@ -41,7 +41,9 @@ NEW = '''    @staticmethod
             base.__init__(self)
             instance = legacy()
             object.__setattr__(self, "_legacy", instance)
-            for attribute in ("extend", "runtime", "siteKey"):
+            if not hasattr(instance, "extend"):
+                instance.extend = self.extend
+            for attribute in ("runtime", "siteKey"):
                 if hasattr(self, attribute):
                     setattr(instance, attribute, getattr(self, attribute))
 
