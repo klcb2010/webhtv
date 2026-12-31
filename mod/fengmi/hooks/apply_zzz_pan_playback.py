@@ -83,7 +83,7 @@ def patch_site_view_model():
         List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
         searches.startFirstMatch(targets, site -> new SearchTask(site, keyword, quick, "1"), accept, search::postValue, searchProgress::postValue);
     }"""
-        text = once(text, anchor, replacement, "SiteViewModel")
+    text = once(text, anchor, replacement, "SiteViewModel")
     text = text.replace("public class SiteViewModel extends ViewModel {", "public class SiteViewModel extends ViewModel { // " + MARK, 1)
     path.write_text(text, encoding="utf-8")
 
