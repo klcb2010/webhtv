@@ -2,7 +2,9 @@ package com.fongmi.android.tv.player.subtitle;
 
 import androidx.annotation.Nullable;
 import androidx.media3.exoplayer.libass.LibassFontConfig;
+import androidx.media3.exoplayer.libass.LibassFontFile;
 
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.mpv.MpvConfigFile;
 import com.github.catvod.utils.Path;
 
