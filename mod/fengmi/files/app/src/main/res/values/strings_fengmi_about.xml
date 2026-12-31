@@ -13,4 +13,14 @@
     <string name="update_proxy_mode_full">完整 URL</string>
     <string name="update_proxy_mode_strip">去除协议头</string>
     <string name="update_settings_save">保存</string>
+    <string name="update_source_oci">OCI 镜像</string>
+    <string name="update_source_github">GitHub 加速</string>
+    <string name="update_github_proxy">GitHub 代理</string>
+    <string name="update_oci_mirror">OCI 镜像</string>
+    <string name="update_settings_saved">设置已保存</string>
+    <string name="update_proxy_direct">直连</string>
+    <string name="update_proxy_custom">自定义</string>
+    <string name="update_proxy_invalid">地址无效</string>
+    <string name="update_github_proxy_value">GitHub 代理：%1$s</string>
+    <string name="update_oci_mirror_value">OCI 镜像：%1$s</string>
 </resources>
