@@ -60,6 +60,15 @@ def patch_setting() -> None:
         Prefers.put("home_site_lock", value);
     }
 
+    public static boolean isYoutubeHomeFallbackEnabled() {
+        return com.fongmi.android.tv.BuildConfig.FLAVOR.startsWith("leanback")
+                && Prefers.getBoolean("youtube_home_fallback", false);
+    }
+
+    public static void putYoutubeHomeFallbackEnabled(boolean enabled) {
+        Prefers.put("youtube_home_fallback", enabled);
+    }
+
 """
         t = replace_once(t, anchor, anchor + methods, "Setting methods")
     write(rel, t)
@@ -336,6 +345,9 @@ def patch_personal_settings() -> None:
                 () -> Setting.putHomeVodAutoLoad(!Setting.isHomeVodAutoLoad()), Setting::isHomeVodAutoLoad, false);
         addTvHomeSwitchRow(content, "锁定首页源", Setting.isHomeSiteLock(),
                 () -> Setting.putHomeSiteLock(!Setting.isHomeSiteLock()), Setting::isHomeSiteLock, false);
+        addTvHomeSwitchRow(content, "肥猫油管首页推荐兜底", Setting.isYoutubeHomeFallbackEnabled(),
+                () -> Setting.putYoutubeHomeFallbackEnabled(!Setting.isYoutubeHomeFallbackEnabled()),
+                Setting::isYoutubeHomeFallbackEnabled, false);
         addTvHomeActionRow(content, "首页功能按钮调序", "配置", view -> showHomeButtonDialog());
     }
 
