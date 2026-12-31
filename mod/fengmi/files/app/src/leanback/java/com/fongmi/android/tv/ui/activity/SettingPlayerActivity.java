@@ -151,11 +151,10 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
     }
 
     private void setKernel(View view) {
-        PlayerKernelDialog.show(this, FengmiPlayerSetting.getPlayer(), index -> {
-            mBinding.kernelText.setText(kernel[index]);
-            FengmiPlayerSetting.putPlayer(index);
-            refreshKernelRows();
-        });
+        int next = (FengmiPlayerSetting.getPlayer() + 1) % FengmiPlayerSetting.getEngineCount();
+        FengmiPlayerSetting.putPlayer(next);
+        mBinding.kernelText.setText(kernel[next]);
+        refreshKernelRows();
     }
 
     private void setScale(View view) {
