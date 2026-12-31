@@ -124,11 +124,30 @@ public class PersonalSettingActivity extends BaseActivity {
         params.topMargin = 16;
         row.setLayoutParams(params);
         row.setFocusable(true);
+        row.setTag(title);
         row.setOnClickListener(v -> {
             listener.onClick(v);
             selected.setText("字幕字体".equals(title) ? Setting.getSubtitleFontLabel() : Setting.getSubtitleColorLabel());
         });
         parent.addView(row);
+    }
+
+    private void updateAppearanceRow(String title, String value) {
+        try {
+            android.view.ViewGroup root = (android.view.ViewGroup) binding.getRoot().getChildAt(0);
+            for (int i = 0; i < root.getChildCount(); i++) {
+                android.view.View child = root.getChildAt(i);
+                if (title.equals(child.getTag()) && child instanceof android.view.ViewGroup) {
+                    android.view.ViewGroup row = (android.view.ViewGroup) child;
+                    android.view.View valueView = row.getChildAt(1);
+                    if (valueView instanceof android.widget.TextView) {
+                        ((android.widget.TextView) valueView).setText(value);
+                    }
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private void showSubtitleFontDialog() {
@@ -137,6 +156,7 @@ public class PersonalSettingActivity extends BaseActivity {
                 .setTitle("字幕字体")
                 .setSingleChoiceItems(options, Setting.getSubtitleFontIndex(), (dialog, which) -> {
                     Setting.putSubtitleFontIndex(which);
+                    updateAppearanceRow("字幕字体", Setting.getSubtitleFontLabel());
                     dialog.dismiss();
                 }).setNegativeButton("取消", null).show();
     }
@@ -147,6 +167,7 @@ public class PersonalSettingActivity extends BaseActivity {
                 .setTitle("字幕颜色")
                 .setSingleChoiceItems(options, Setting.getSubtitleColorIndex(), (dialog, which) -> {
                     Setting.putSubtitleColorIndex(which);
+                    updateAppearanceRow("字幕颜色", Setting.getSubtitleColorLabel());
                     dialog.dismiss();
                 }).setNegativeButton("取消", null).show();
     }
