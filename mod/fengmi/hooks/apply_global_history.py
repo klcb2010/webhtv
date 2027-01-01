@@ -135,7 +135,7 @@ public final class HistoryResume {
             SearchActivity.start(activity, item.getVodName());
             return;
         }
-        VideoActivity.start(activity, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+        VideoActivity.cast(activity, item);
     }
 }
 """
