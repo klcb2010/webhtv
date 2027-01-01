@@ -58,6 +58,7 @@ public final class LibassPlayerViewController {
           } catch (Throwable ignored) {
             // Never let subtitle bookkeeping break playback.
           }
+          com.fongmi.android.tv.player.subtitle.ExoSubtitleFix.onTracks(player, tracks);
         }
 
         @Override

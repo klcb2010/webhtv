@@ -1,64 +1,88 @@
 package com.fongmi.android.tv.player.mpv;
 
+import android.graphics.Bitmap;
+
 import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.utils.ModDebugLog;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import is.xyz.mpv.MPVLib;
 
 /**
- * fengmi: 直接给 mpv 核心下发命令的小桥。
- * 5.8.9 的 mpv 运行时暴露 is.xyz.mpv.MPVLib.command(String[])，MpvPlayer 另持有
- * 私有 MpvClient（command(String[]) 走命令队列）；两条通道依次尝试。
+ * fengmi: 直接给 mpv 核心下发命令 / 读写属性的小桥。
+ *
+ * <p>编译期直接引用 is.xyz.mpv.MPVLib（mod 源码自带该类，JNI 绑定在 libplayer/libmpv 里），
+ * 不走 Class.forName 反射，避免类被 R8 处理 / 返回值语义不同导致误判失败。</p>
+ *
+ * <p>media3 mpvplayer 自身发命令走的是 MPVLib.enqueueCommand(requestId, cmd)，
+ * 所以这里同时发 enqueueCommand 与 command 两条通道，返回值只做日志不做成败判定。</p>
  */
 public final class MpvCommand {
 
-    private static final String[] LIB_CLASSES = {
-            "is.xyz.mpv.MPVLib", "dev.jdtech.mpv.MPVLib", "androidx.media3.mpvplayer.MPVLib"
-    };
     private static long lastReloadAt;
+    private static long nextRequestId = (System.nanoTime() & 0x3FFFFFFFL) | 1L;
 
     private MpvCommand() {}
 
-    /** 通过 MPVLib 静态入口发命令；成功（返回 >= 0 或无法判定）返回 true。 */
-    public static boolean send(String... cmd) {
-        for (String name : LIB_CLASSES) {
-            try {
-                Class<?> cl = Class.forName(name);
-                Method m = cl.getMethod("command", String[].class);
-                Object result = m.invoke(null, (Object) cmd);
-                if (result instanceof Integer) return ((Integer) result) >= 0;
-                return true;
-            } catch (Throwable ignored) {
-            }
-        }
-        return false;
-    }
-
-    /** 通过 MpvPlayer 持有的 MpvClient 发命令。 */
-    public static boolean send(@Nullable Object mpvPlayer, String... cmd) {
-        if (mpvPlayer == null) return false;
+    /** 同步/直接通道，返回 mpv 的 rc（异常返回 -999）。 */
+    public static int command(String... cmd) {
         try {
-            Object client = findClient(mpvPlayer);
-            if (client == null) client = mpvPlayer;
-            for (Method m : client.getClass().getMethods()) {
-                if (!"command".equals(m.getName())) continue;
-                Class<?>[] pts = m.getParameterTypes();
-                if (pts.length == 1 && pts[0] == String[].class) {
-                    Object r = m.invoke(client, (Object) cmd);
-                    if (r instanceof Boolean) return (Boolean) r;
-                    if (r instanceof Integer) return ((Integer) r) >= 0;
-                    return true;
-                }
-            }
-        } catch (Throwable ignored) {
+            return MPVLib.command(cmd);
+        } catch (Throwable t) {
+            return -999;
         }
-        return false;
     }
 
-    public static boolean sendAny(@Nullable Object mpvPlayer, String... cmd) {
-        return send(cmd) || send(mpvPlayer, cmd);
+    /** media3 使用的队列通道，返回 rc（异常返回 -999）。 */
+    public static int enqueue(String... cmd) {
+        try {
+            return MPVLib.enqueueCommand(nextRequestId++, cmd);
+        } catch (Throwable t) {
+            return -999;
+        }
+    }
+
+    public static int setString(String name, String value) {
+        try {
+            return MPVLib.setPropertyString(name, value);
+        } catch (Throwable t) {
+            return -999;
+        }
+    }
+
+    @Nullable
+    public static String getString(String name) {
+        try {
+            return MPVLib.getPropertyString(name);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    @Nullable
+    public static Bitmap grabThumbnail(int dimension) {
+        try {
+            return MPVLib.grabThumbnail(dimension);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 两条通道各发一次，返回 {enqueueRc, commandRc}。 */
+    public static int[] sendBoth(@Nullable Object mpvPlayer, String... cmd) {
+        int a = enqueue(cmd);
+        int b = command(cmd);
+        return new int[]{a, b};
+    }
+
+    /** 诊断串：当前 mpv 里字幕/截图相关的属性值。 */
+    public static String describe() {
+        return "sub-font=" + getString("sub-font")
+                + ", sub-fonts-dir=" + getString("sub-fonts-dir")
+                + ", sub-ass-override=" + getString("sub-ass-override")
+                + ", embeddedfonts=" + getString("embeddedfonts")
+                + ", screenshot-sw=" + getString("screenshot-sw");
     }
 
     /**
@@ -69,30 +93,13 @@ public final class MpvCommand {
         long now = System.currentTimeMillis();
         if (now - lastReloadAt < 1200L) return;
         lastReloadAt = now;
-        final Object target = mpvPlayer;
         App.post(() -> {
             try {
-                boolean ok = sendAny(target, "sub-reload");
-                com.fongmi.android.tv.utils.ModDebugLog.i("MpvCommand", "sub-reload ok=" + ok);
+                int a = enqueue("sub-reload");
+                int b = command("sub-reload");
+                ModDebugLog.i("MpvCommand", "sub-reload enq=" + a + " cmd=" + b + " | " + describe());
             } catch (Throwable ignored) {
             }
         }, Math.max(0L, delayMs));
-    }
-
-    @Nullable
-    private static Object findClient(Object mpvPlayer) {
-        try {
-            for (Class<?> c = mpvPlayer.getClass(); c != null; c = c.getSuperclass()) {
-                try {
-                    Field f = c.getDeclaredField("client");
-                    f.setAccessible(true);
-                    Object v = f.get(mpvPlayer);
-                    if (v != null) return v;
-                } catch (NoSuchFieldException ignored) {
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
     }
 }

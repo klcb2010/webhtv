@@ -148,6 +148,12 @@ def patch_mobile_collect():
         List<Collect> display = new java.util.ArrayList<>();
         display.add(mPanAllCollect);
         display.addAll(com.fongmi.android.tv.utils.PanSiteHelper.orderPreferredCollects(mPanCollects));
+        try {
+            StringBuilder fengmiLog = new StringBuilder();
+            for (Collect c : display) fengmiLog.append(c.getSite().getName()).append('|');
+            com.fongmi.android.tv.utils.ModDebugLog.i("PanSort", "prefer=" + com.fongmi.android.tv.setting.Setting.getSearchResultPrefer() + " active=" + com.fongmi.android.tv.setting.Setting.isSearchPreferActive() + " allVods=" + allSorted.size() + " order=" + fengmiLog);
+        } catch (Throwable ignored) {
+        }
         mCollectAdapter.setItems(display);
         if (mCollectAdapter.getPosition() == 0) {
             mSearchAdapter.setItems(new java.util.ArrayList<>(allSorted));
