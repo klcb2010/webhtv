@@ -91,13 +91,22 @@ public final class MpvCommand {
      */
     public static void reloadSubtitles(@Nullable Object mpvPlayer, long delayMs) {
         long now = System.currentTimeMillis();
-        if (now - lastReloadAt < 1200L) return;
+        if (now - lastReloadAt < 1500L) return;
         lastReloadAt = now;
         App.post(() -> {
             try {
                 int a = enqueue("sub-reload");
                 int b = command("sub-reload");
-                ModDebugLog.i("MpvCommand", "sub-reload enq=" + a + " cmd=" + b + " | " + describe());
+                // 内嵌字幕（mkv 里的软字幕）sub-reload 不会重新应用 sub-font，
+                // 只有重新选一次字幕轨才会用新的字体：sid no -> 原值。
+                String sid = getString("sid");
+                int c = -999;
+                int d = -999;
+                if (sid != null && !sid.isEmpty() && !"no".equalsIgnoreCase(sid) && !"auto".equalsIgnoreCase(sid)) {
+                    c = setString("sid", "no");
+                    d = setString("sid", sid);
+                }
+                ModDebugLog.i("MpvCommand", "sub-reload enq=" + a + " cmd=" + b + " sid=" + sid + " toggle=" + c + "/" + d + " | " + describe());
             } catch (Throwable ignored) {
             }
         }, Math.max(0L, delayMs));

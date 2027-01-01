@@ -62,12 +62,19 @@ public final class MpvScreenshot {
             ModDebugLog.i("MpvScreenshot", "start player=" + (player == null ? "null" : player.getClass().getName()) + " | " + MpvCommand.describe());
 
             String path = out.getAbsolutePath();
-            int rc1 = MpvCommand.command("screenshot-to-file", path, "video");
+            // media3 mpvplayer 自己发命令走的是 enqueueCommand（command() 在这个 mpv 运行时恒返回 -12）
+            int rc1 = MpvCommand.enqueue("screenshot-to-file", path, "video");
             waitForFile(out, 4000L);
             int rc2 = 0;
             if (!isValid(out)) {
-                rc2 = MpvCommand.command("screenshot-to-file", path);
+                rc2 = MpvCommand.enqueue("screenshot-to-file", path);
                 waitForFile(out, 2500L);
+            }
+            if (!isValid(out)) {
+                // 再试直接 command 通道
+                int rc3 = MpvCommand.command("screenshot-to-file", path, "video");
+                waitForFile(out, 1500L);
+                rc2 = rc2 == 0 ? rc3 : rc2;
             }
             if (isValid(out)) {
                 Bitmap shot = decode(out);

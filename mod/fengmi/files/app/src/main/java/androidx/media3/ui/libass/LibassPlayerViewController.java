@@ -48,6 +48,7 @@ public final class LibassPlayerViewController {
   @Nullable private PlayerView playerView;
   @Nullable private View subtitleOverlay;
   private boolean listenerRegistered;
+  private long fengmiCueLogAt;
 
   private final Player.Listener playerListener =
       new Player.Listener() {
@@ -81,6 +82,37 @@ public final class LibassPlayerViewController {
             // Never let subtitle bookkeeping break playback.
           }
         }
+
+        @Override
+        public void onCues(androidx.media3.common.text.CueGroup cueGroup) {
+          try {
+            long now = System.currentTimeMillis();
+            if (now - fengmiCueLogAt < 3000L) {
+              return;
+            }
+            fengmiCueLogAt = now;
+            int count = cueGroup == null ? -1 : cueGroup.cues.size();
+            String text = "";
+            int real = 0;
+            try {
+              if (cueGroup != null) {
+                for (androidx.media3.common.text.Cue cue : cueGroup.cues) {
+                  if (cue != null && cue.text != null && cue.text.length() > 0) {
+                    real++;
+                    if (text.length() < 40) text = text + cue.text.toString().replace('\n', ' ');
+                  }
+                }
+              }
+            } catch (Throwable ignored) {
+            }
+            SubtitleView vs = playerView == null ? null : playerView.getSubtitleView();
+            String vsInfo = vs == null ? "null" : (vs.getClass().getSimpleName() + " vis=" + vs.getVisibility()
+              + " shown=" + vs.isShown() + " w=" + vs.getWidth() + " h=" + vs.getHeight() + " child=" + vs.getChildCount());
+            com.fongmi.android.tv.utils.ModDebugLog.i("ExoSubtitle", "cues=" + count + " real=" + real + " text=" + text + " view=" + vsInfo);
+          } catch (Throwable ignored) {
+            // Never let subtitle bookkeeping break playback.
+          }
+        }
       };
 
   public LibassPlayerViewController(
@@ -106,6 +138,14 @@ public final class LibassPlayerViewController {
     }
     attachOverlay(playerView);
     setSecondarySubtitleView(playerView.getSubtitleView());
+    try {
+      SubtitleView fsv = playerView.getSubtitleView();
+      com.fongmi.android.tv.utils.ModDebugLog.i("ExoSubtitle", "subtitleView="
+          + (fsv == null ? "null" : fsv.getClass().getSimpleName() + " vis=" + fsv.getVisibility()
+              + " shown=" + fsv.isShown() + " w=" + fsv.getWidth() + " h=" + fsv.getHeight()
+              + " alpha=" + fsv.getAlpha()));
+    } catch (Throwable ignored) {
+    }
     try {
       MediaItem item = player.getCurrentMediaItem();
       if (item != null) {

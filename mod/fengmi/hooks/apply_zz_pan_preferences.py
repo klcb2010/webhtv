@@ -141,24 +141,65 @@ def patch_mobile_collect():
         if (merged == null) mPanCollects.add(incoming);
         else merged.getList().addAll(items);
         mPanAllVods.addAll(items);
-        List<Vod> allSorted = com.fongmi.android.tv.utils.PanSiteHelper.sortPlaybackVods(mPanAllVods);
+        boolean panMode = false;
+        try {
+            panMode = com.fongmi.android.tv.setting.Setting.getSearchResultPrefer() == com.fongmi.android.tv.setting.Setting.SEARCH_PREFER_PAN;
+        } catch (Throwable ignored) {
+        }
+        List<Vod> allSorted;
+        List<Collect> collectOrder;
+        StringBuilder fengmiDbg = new StringBuilder();
+        if (panMode) {
+            List<Vod> panVods = new java.util.ArrayList<>();
+            List<Vod> otherVods = new java.util.ArrayList<>();
+            for (Vod v : mPanAllVods) {
+                String sn = v.getSiteName() == null ? "" : v.getSiteName();
+                boolean flag = false;
+                try { flag = com.fongmi.android.tv.utils.PanSiteHelper.isPanVod(v); } catch (Throwable ignored) { }
+                String vk = "";
+                try { vk = v.getSite() == null ? "" : (v.getSite().getKey() + " " + v.getSite().getName()); } catch (Throwable ignored) { }
+                boolean text = sn.contains("网盘") || sn.contains("云盘") || com.fongmi.android.tv.utils.PanSiteHelper.isPanText(sn + " " + vk);
+                if (flag || text) panVods.add(v); else otherVods.add(v);
+            }
+            allSorted = new java.util.ArrayList<>(panVods);
+            allSorted.addAll(otherVods);
+            List<Collect> panCollects = new java.util.ArrayList<>();
+            List<Collect> otherCollects = new java.util.ArrayList<>();
+            for (Collect c : mPanCollects) {
+                String nm = "";
+                String ck = "";
+                try { nm = c.getSite() == null ? "" : c.getSite().getName(); } catch (Throwable ignored) { }
+                try { ck = c.getSite() == null ? "" : c.getSite().getKey(); } catch (Throwable ignored) { }
+                String fv = "";
+                try { fv = c.getList().isEmpty() ? "" : (c.getList().get(0).getSiteName() == null ? "" : c.getList().get(0).getSiteName()); } catch (Throwable ignored) { }
+                boolean flag = false;
+                try { flag = com.fongmi.android.tv.utils.PanSiteHelper.isPanCollect(c); } catch (Throwable ignored) { }
+                boolean text = nm.contains("网盘") || nm.contains("云盘") || com.fongmi.android.tv.utils.PanSiteHelper.isPanText(nm + " " + ck + " " + fv);
+                fengmiDbg.append(nm).append('/').append(ck).append('=').append(flag ? '1' : '0').append(text ? 't' : '-').append(' ');
+                if (flag || text) panCollects.add(c); else otherCollects.add(c);
+            }
+            collectOrder = new java.util.ArrayList<>(panCollects);
+            collectOrder.addAll(otherCollects);
+        } else {
+            allSorted = new java.util.ArrayList<>(com.fongmi.android.tv.utils.PanSiteHelper.sortPlaybackVods(mPanAllVods));
+            collectOrder = com.fongmi.android.tv.utils.PanSiteHelper.orderPreferredCollects(mPanCollects);
+        }
         if (mPanAllCollect == null) mPanAllCollect = Collect.all();
         mPanAllCollect.getList().clear();
         mPanAllCollect.getList().addAll(allSorted);
         List<Collect> display = new java.util.ArrayList<>();
         display.add(mPanAllCollect);
-        display.addAll(com.fongmi.android.tv.utils.PanSiteHelper.orderPreferredCollects(mPanCollects));
+        display.addAll(collectOrder);
         try {
-            StringBuilder fengmiLog = new StringBuilder();
-            for (Collect c : display) fengmiLog.append(c.getSite().getName()).append('|');
-            com.fongmi.android.tv.utils.ModDebugLog.i("PanSort", "prefer=" + com.fongmi.android.tv.setting.Setting.getSearchResultPrefer() + " active=" + com.fongmi.android.tv.setting.Setting.isSearchPreferActive() + " allVods=" + allSorted.size() + " order=" + fengmiLog);
+            com.fongmi.android.tv.utils.ModDebugLog.i("PanSort", "panMode=" + panMode + " allVods=" + allSorted.size() + " order=" + fengmiDbg);
         } catch (Throwable ignored) {
         }
         mCollectAdapter.setItems(display);
         if (mCollectAdapter.getPosition() == 0) {
             mSearchAdapter.setItems(new java.util.ArrayList<>(allSorted));
         }
-    }"""
+    }
+"""
  if "mPanAllVods.addAll(items);" not in t: t=once(t,a,b,"mobile setCollect")
  a="""    private void setSearch(Result result) {
         if (result == null) return;
