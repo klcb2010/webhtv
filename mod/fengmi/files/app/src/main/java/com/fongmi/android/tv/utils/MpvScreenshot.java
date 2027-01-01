@@ -105,7 +105,6 @@ public final class MpvScreenshot {
                 } catch (Throwable ignored) {
                 }
                 if (hwdec != null && !hwdec.isEmpty() && !"no".equalsIgnoreCase(hwdec)) {
-                    boolean keepCopy = false;
                     if (hwdec.contains("mediacodec") && !hwdec.startsWith("mediacodec-copy")) {
                         ModDebugLog.i("MpvScreenshot", "retry with hwdec=mediacodec-copy (was " + hwdec + ")");
                         MpvCommand.setString("hwdec", "mediacodec-copy");
@@ -118,7 +117,6 @@ public final class MpvScreenshot {
                             rc2 = MpvCommand.enqueue("screenshot-to-file", path);
                             waitForFile(out, 1500L);
                         }
-                        if (isValid(out)) keepCopy = true;
                     }
                     if (!isValid(out)) {
                         ModDebugLog.i("MpvScreenshot", "retry with hwdec=no (was " + hwdec + ")");
@@ -133,12 +131,7 @@ public final class MpvScreenshot {
                             waitForFile(out, 1500L);
                         }
                     }
-                    if (keepCopy) {
-                        // 不再切回原 hwdec：copy-back 解码器本身就能截图，后续截图零切换、不闪。
-                        ModDebugLog.i("MpvScreenshot", "keep hwdec=mediacodec-copy for next screenshots");
-                    } else {
-                        MpvCommand.setString("hwdec", hwdec);
-                    }
+                    MpvCommand.setString("hwdec", hwdec);
                 }
             }
             if (isValid(out)) {
