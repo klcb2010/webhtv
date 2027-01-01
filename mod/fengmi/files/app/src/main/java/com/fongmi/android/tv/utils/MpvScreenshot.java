@@ -155,8 +155,8 @@ public final class MpvScreenshot {
     }
 
     /**
-     * mpv 软件截图不做 HDR→SDR 色调映射（DV/HDR10 源截出来很暗），按 video-params 判定：
-     * PQ/HLG → tone map 到 SDR；SDR 且 limited range → 展开 16-235。
+     * 截图保持 mpv 单帧原样（不做任何亮度/色彩改动）——亮度调节交给播放器个性设置里的全局加亮。
+     * 只把 video-params 记日志，便于确认源是不是 HDR 以及参数。
      */
     private static Bitmap processColor(Bitmap shot) {
         if (shot == null) return null;
@@ -168,30 +168,6 @@ public final class MpvScreenshot {
             String sigPeak = MpvCommand.getString("video-params/sig-peak");
             ModDebugLog.i("MpvScreenshot", "params gamma=" + gamma + " light=" + light + " primaries=" + primaries
                     + " levels=" + levels + " sigPeak=" + sigPeak);
-            String g = gamma == null ? "" : gamma.toLowerCase(java.util.Locale.ROOT);
-            String l = light == null ? "" : light.toLowerCase(java.util.Locale.ROOT);
-            if (g.contains("pq") || l.contains("hdr10")) {
-                Bitmap m = ScreenshotToneMap.toSdr(shot, false);
-                if (m != null && m != shot) {
-                    try { shot.recycle(); } catch (Throwable ignored) {}
-                    shot = m;
-                }
-                ModDebugLog.i("MpvScreenshot", "tone-map pq applied");
-            } else if (g.contains("hlg")) {
-                Bitmap m = ScreenshotToneMap.toSdr(shot, true);
-                if (m != null && m != shot) {
-                    try { shot.recycle(); } catch (Throwable ignored) {}
-                    shot = m;
-                }
-                ModDebugLog.i("MpvScreenshot", "tone-map hlg applied");
-            } else if (levels != null && levels.toLowerCase(java.util.Locale.ROOT).contains("limited")) {
-                Bitmap m = ScreenshotToneMap.expandLimited(shot);
-                if (m != null && m != shot) {
-                    try { shot.recycle(); } catch (Throwable ignored) {}
-                    shot = m;
-                }
-                ModDebugLog.i("MpvScreenshot", "limited range expanded");
-            }
         } catch (Throwable ignored) {
         }
         return shot;
