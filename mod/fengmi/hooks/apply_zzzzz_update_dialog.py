@@ -227,10 +227,10 @@ public class UpdateDialog extends BaseAlertDialog {
     public void setState(boolean downloading, int progress, boolean ready) {
         if (binding == null) return;
         boolean verifying = downloading && (progress < 0 || progress >= 100);
-        binding.confirm.setText(downloading ? "取消更新"
-                : ready ? R.string.update_install
-                : Updater.get().isPaused() ? R.string.transfer_resume
-                : R.string.update_confirm);
+        if (downloading) binding.confirm.setText("取消更新");
+        else if (ready) binding.confirm.setText(R.string.update_install);
+        else if (Updater.get().isPaused()) binding.confirm.setText(R.string.transfer_resume);
+        else binding.confirm.setText(R.string.update_confirm);
         binding.confirm.setEnabled(true);
         binding.progress.setVisibility(downloading ? View.VISIBLE : View.GONE);
         binding.progressText.setVisibility(downloading ? View.VISIBLE : View.GONE);
