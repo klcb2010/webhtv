@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Fengmi mod base patch: rebrand the pure FongMi release tree.
 
-- applicationId: com.fongmi.android.tv -> com.fongmi.android.test
-- app name: 蜂蜜测试 (zh-rCN/默认) / 蜂蜜測試 (zh-rTW)
-- copy mod/fengmi/files/** onto the tree (new sources, layouts, strings...)
+- applicationId: com.fongmi.android.tv -> com.fongmi.android.plus
+- app name: 影视plus
+- copy mod/fengmi/files/** before applying the final branding values.
 """
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ from pathlib import Path
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 MOD = Path(__file__).resolve().parent.parent  # mod/fengmi
 
-APP_ID = "com.fongmi.android.test"
-APP_NAME = "蜂蜜测试"
-APP_NAME_TW = "蜂蜜測試"
+APP_ID = "com.fongmi.android.plus"
+APP_NAME = "影视plus"
+APP_NAME_TW = "影视plus"
 
 
 def patch_application_id() -> None:
@@ -74,9 +74,9 @@ def copy_files() -> None:
 
 
 def main() -> None:
+    copy_files()
     patch_application_id()
     patch_app_name()
-    copy_files()
 
 
 if __name__ == "__main__":
