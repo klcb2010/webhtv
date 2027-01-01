@@ -21,6 +21,27 @@ def patch(path: Path, old: str, new: str, label: str) -> None:
     path.write_text(source.replace(old, new, 1), encoding="utf-8")
     print(f"[subtitle-personal] patched {label}")
 
+def patch_player_manager() -> None:
+    """Re-apply the stored subtitle style every time a media item starts."""
+    path = ROOT / "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java"
+    if not path.is_file():
+        raise SystemExit(f"[subtitle-personal] missing {path}")
+    source = path.read_text(encoding="utf-8")
+    mark = "// fengmi.subtitle-style-on-start"
+    if mark in source:
+        print("[subtitle-personal] already patched PlayerManager")
+        return
+    old = "        ensureEngine(spec.checkUa());\n        if (newMedia) timeshift.start(spec);\n"
+    new = ("        ensureEngine(spec.checkUa());\n"
+           "        try { if (engine != null) engine.applySubtitleStyle(); } catch (Throwable ignored) { } " + mark + "\n"
+           "        if (newMedia) timeshift.start(spec);\n")
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"[subtitle-personal] PlayerManager anchor count={count}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[subtitle-personal] patched PlayerManager subtitle style on media start")
+
+
 def main() -> None:
     event = ROOT / "app/src/main/java/com/fongmi/android/tv/event/RefreshEvent.java"
     patch(
@@ -45,6 +66,7 @@ def main() -> None:
     for flavor in ("mobile", "leanback"):
         path = ROOT / f"app/src/{flavor}/java/com/fongmi/android/tv/ui/activity/VideoActivity.java"
         patch(path, old, new, f"{flavor} VideoActivity")
+    patch_player_manager()
 
 if __name__ == "__main__":
     main()

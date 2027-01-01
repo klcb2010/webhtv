@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Repair pan-first search and direct-source selection for FongMi/TV 5.8.9."""
+"""Pan-preference playback ordering for FongMi/TV 5.8.9 (fish-style: sorting only).
+
+The previous port also probed sites "first match only", restricted automatic
+fallback to pan sites and started a fallback search right after every detail
+load. That made a normal play/history resume jump into the search list and
+switch to the first pan source. Fish only sorts the result/source lists, so
+this hook now does the same: no extra search, no site filtering.
+"""
 import sys
 from pathlib import Path
 
@@ -21,204 +28,19 @@ def once(text, old, new, label):
     return text.replace(old, new, 1)
 
 
-def patch_search_runner():
-    rel = "app/src/main/java/com/fongmi/android/tv/model/ViewModelSearchRunner.java"
-    path, text = get(rel)
-    if MARK in text:
-        return
-    anchor = """    void stop() {
-        nextEpoch();
-        cancelFutures();
-    }"""
-    addition = """    // fengmi.pan-playback-priority: probe sites in priority order and stop at the first match.
-    void startFirstMatch(List<Site> sites, Function<Site, Callable<Result>> taskFactory, java.util.function.Predicate<com.fongmi.android.tv.bean.Vod> accept, Consumer<Result> onResult, Consumer<SearchProgress> onProgress) {
-        int current = nextEpoch();
-        cancelFutures();
-        int total = sites.size();
-        AtomicInteger completed = new AtomicInteger();
-        onProgress.accept(SearchProgress.start(total));
-        Future<?> future = Task.largeExecutor().submit(() -> {
-            for (Site site : sites) {
-                if (epoch.get() != current || Thread.currentThread().isInterrupted()) return;
-                long startedAt = System.currentTimeMillis();
-                try {
-                    Result result = taskFactory.apply(site).call();
-                    int count = result == null || result.getList() == null ? 0 : result.getList().size();
-                    SiteHealthStore.recordSearch(site, true, count, System.currentTimeMillis() - startedAt, "");
-                    if (result != null && result.getList() != null) {
-                        java.util.List<com.fongmi.android.tv.bean.Vod> matched = new java.util.ArrayList<>(result.getList());
-                        matched.removeIf(item -> !accept.test(item));
-                        result.setList(matched);
-                    }
-                    onProgress.accept(SearchProgress.of(completed.incrementAndGet(), total));
-                    if (result != null && !result.getList().isEmpty()) {
-                        if (epoch.get() == current) onResult.accept(result);
-                        return;
-                    }
-                } catch (Exception error) {
-                    SiteHealthStore.recordSearch(site, false, 0, System.currentTimeMillis() - startedAt, error.getMessage());
-                    onProgress.accept(SearchProgress.of(completed.incrementAndGet(), total));
-                }
-            }
-            if (epoch.get() == current) onResult.accept(Result.empty());
-        });
-        futures.add(future);
-    }
-
-""" + anchor
-    text = once(text, anchor, addition, "ViewModelSearchRunner")
-    text = text.replace("final class ViewModelSearchRunner {", "final class ViewModelSearchRunner { // " + MARK, 1)
-    path.write_text(text, encoding="utf-8")
-
-
-def patch_site_view_model():
-    rel = "app/src/main/java/com/fongmi/android/tv/model/SiteViewModel.java"
-    path, text = get(rel)
-    if MARK in text:
-        return
-    anchor = """    public void searchContent(List<Site> sites, String keyword, boolean quick) {
-        List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
-        searches.start(targets, site -> new SearchTask(site, keyword, quick, "1"), search::postValue, searchProgress::postValue);
-    }"""
-    replacement = anchor + """
-
-    // fengmi.pan-playback-priority: ordered source probing is used only by automatic fallback.
-    public void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick, java.util.function.Predicate<com.fongmi.android.tv.bean.Vod> accept) {
-        List<Site> targets = sites.stream().filter(site -> !quick || site.isQuickSearch()).toList();
-        searches.startFirstMatch(targets, site -> new SearchTask(site, keyword, quick, "1"), accept, search::postValue, searchProgress::postValue);
-    }"""
-    text = once(text, anchor, replacement, "SiteViewModel")
-    text = text.replace("public class SiteViewModel extends ViewModel {", "public class SiteViewModel extends ViewModel { // " + MARK, 1)
-    path.write_text(text, encoding="utf-8")
-
-
-def patch_data_source():
-    rel = "app/src/main/java/com/fongmi/android/tv/playback/vod/VodDataSource.java"
-    path, text = get(rel)
-    if MARK in text:
-        return
-    anchor = """    void searchContent(List<Site> sites, String keyword, boolean quick);
-}"""
-    replacement = """    void searchContent(List<Site> sites, String keyword, boolean quick);
-
-    // fengmi.pan-playback-priority
-    default void searchContentFirstMatch(List<Site> sites, String keyword, boolean quick, java.util.function.Predicate<com.fongmi.android.tv.bean.Vod> accept) {
-        searchContent(sites, keyword, quick);
-    }
-}"""
-    text = once(text, anchor, replacement, "VodDataSource")
-    text = text.replace("public interface VodDataSource {", "public interface VodDataSource { // " + MARK, 1)
-    path.write_text(text, encoding="utf-8")
-
-
 def patch_fallback_policy():
     rel = "app/src/main/java/com/fongmi/android/tv/playback/vod/VodFallbackPolicy.java"
     path, text = get(rel)
-    if MARK in text:
+    if "sortPlaybackVods(items)" in text:
         return
-
-    old = """        host.onSearchStarted(keyword);
-        dataSource.searchContent(getSearchableSites(), keyword, true);"""
-    new = """        host.onSearchStarted(keyword);
-        List<Site> sites = getSearchableSites();
-        if (autoFallback && com.fongmi.android.tv.setting.Setting.isPlayDirectPanPrefer()) {
-            dataSource.searchContentFirstMatch(sites, keyword, true, item -> !mismatch(item));
-        } else {
-            dataSource.searchContent(sites, keyword, true);
-        }"""
-    text = once(text, old, new, "VodFallbackPolicy search")
-
     old = """        List<Vod> items = new ArrayList<>(result.getList());
         items.removeIf(this::mismatch);
         state.setSources(items);"""
     new = """        List<Vod> items = new ArrayList<>(result.getList());
         items.removeIf(this::mismatch);
-        items = com.fongmi.android.tv.utils.PanSiteHelper.sortPlaybackVods(items);
+        items = com.fongmi.android.tv.utils.PanSiteHelper.sortPlaybackVods(items); // fengmi.pan-playback-priority
         state.setSources(items);"""
     text = once(text, old, new, "VodFallbackPolicy onSearchResult")
-
-    old = """    private List<Site> getSearchableSites() {
-        List<Site> sites = new ArrayList<>();
-        for (Site site : VodConfig.get().getSites()) if (isPass(site)) sites.add(site);
-        return sites;
-    }"""
-    new = """    private List<Site> getSearchableSites() {
-        List<Site> sites = new ArrayList<>();
-        for (Site site : VodConfig.get().getSites()) if (isPass(site)) sites.add(site);
-        if (com.fongmi.android.tv.setting.Setting.isPlayDirectPanPrefer()) {
-            com.fongmi.android.tv.setting.SiteHealthStore.sortSites(sites);
-            List<Site> pan = new ArrayList<>();
-            List<Site> other = new ArrayList<>();
-            for (Site site : sites) {
-                (com.fongmi.android.tv.utils.PanSiteHelper.isPanSite(site) ? pan : other).add(site);
-            }
-            sites.clear();
-            sites.addAll(pan);
-            sites.addAll(other);
-        }
-        return sites;
-    }"""
-    text = once(text, old, new, "VodFallbackPolicy getSearchableSites")
-
-    old = """    private boolean isPass(Site item) {
-        if (state.isAutoFallback() && !item.isChangeable()) return false;
-        return item.isSearchable();
-    }"""
-    new = """    private boolean isPass(Site item) {
-        if (state.isAutoFallback() && !item.isChangeable()) {
-            return com.fongmi.android.tv.setting.Setting.isPlayDirectPanPrefer()
-                    && item.isSearchable()
-                    && com.fongmi.android.tv.utils.PanSiteHelper.isPanSite(item);
-        }
-        return item.isSearchable();
-    }"""
-    text = once(text, old, new, "VodFallbackPolicy isPass")
-    text = text.replace("class VodFallbackPolicy {", "class VodFallbackPolicy { // " + MARK, 1)
-    path.write_text(text, encoding="utf-8")
-
-
-def patch_playback_controller():
-    rel = "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackController.java"
-    path, text = get(rel)
-    if MARK in text:
-        return
-    anchor = "    private boolean manualEndingTriggered;"
-    text = once(text, anchor, anchor + "\n    private boolean panPreferSearchStarted;", "VodPlaybackController field")
-
-    old = """        state.reset();
-        clearSkipState();"""
-    new = """        state.reset();
-        clearSkipState();
-        panPreferSearchStarted = false;"""
-    text = once(text, old, new, "VodPlaybackController reset")
-
-    old = """        if (result.getList().isEmpty()) detailEmpty(result.hasMsg());
-        else detailLoaded(result.getVod());
-        host.showDetailMessage(result.getMsg());"""
-    new = """        if (result.getList().isEmpty()) detailEmpty(result.hasMsg());
-        else {
-            detailLoaded(result.getVod());
-            if (state.hasFlags()) maybeStartPanPreferSearch(result.getVod());
-        }
-        host.showDetailMessage(result.getMsg());"""
-    text = once(text, old, new, "VodPlaybackController onDetailResult")
-
-    anchor = """    private void updateVod(Vod item) {"""
-    method = """    // fengmi.pan-playback-priority: mirror MPV's proactive pan-source search after detail loads.
-    private void maybeStartPanPreferSearch(Vod item) {
-        if (panPreferSearchStarted || !com.fongmi.android.tv.setting.Setting.isPlayDirectPanPrefer()) return;
-        com.fongmi.android.tv.bean.Site current = VodConfig.get().getSite(host.getVodKey());
-        if (current.getKey().isEmpty() || com.fongmi.android.tv.utils.PanSiteHelper.isPanSite(current)) return;
-        String keyword = host.getVodName();
-        if (keyword == null || keyword.trim().isEmpty()) keyword = item == null ? "" : item.getName();
-        if (keyword == null || keyword.trim().isEmpty()) return;
-        panPreferSearchStarted = true;
-        fallbackPolicy.search(keyword.trim(), true);
-    }
-
-""" + anchor
-    text = once(text, anchor, method, "VodPlaybackController proactive pan search")
-    text = text.replace("public class VodPlaybackController {", "public class VodPlaybackController { // " + MARK, 1)
     path.write_text(text, encoding="utf-8")
 
 
@@ -228,6 +50,8 @@ def patch_tv_collect_fragment():
     if MARK in text:
         return
     anchor = "    private Collect mCollect;"
+    if anchor not in text:
+        return
     text = once(text, anchor, anchor + "\n    private final List<Vod> mAllVideos = new ArrayList<>();", "TV CollectFragment buffer")
 
     old = """    public void addVideo(List<Vod> items) {
@@ -254,20 +78,17 @@ def patch_tv_collect_fragment():
         mAdapter.addAll(mAdapter.size(), rows);
         if (mAdapter.size() > 0) mBinding.recycler.setSelectedPosition(Math.min(selected, mAdapter.size() - 1));
     }"""
-    text = once(text, old, new, "TV CollectFragment addVideo")
-    text = text.replace("public class CollectFragment extends BaseFragment implements CustomScroller.Callback, VodPresenter.OnClickListener {",
-                        "public class CollectFragment extends BaseFragment implements CustomScroller.Callback, VodPresenter.OnClickListener { // " + MARK, 1)
-    path.write_text(text, encoding="utf-8")
+    if old in text:
+        text = once(text, old, new, "TV CollectFragment addVideo")
+        text = text.replace("public class CollectFragment extends BaseFragment implements CustomScroller.Callback, VodPresenter.OnClickListener {",
+                            "public class CollectFragment extends BaseFragment implements CustomScroller.Callback, VodPresenter.OnClickListener { // " + MARK, 1)
+        path.write_text(text, encoding="utf-8")
 
 
 def main():
-    patch_search_runner()
-    patch_site_view_model()
-    patch_data_source()
     patch_fallback_policy()
-    patch_playback_controller()
     patch_tv_collect_fragment()
-    print("[pan-playback] priority search and accumulated TV results patched")
+    print("[pan-playback] source ordering only (no first-match search / no proactive fallback)")
 
 
 if __name__ == "__main__":

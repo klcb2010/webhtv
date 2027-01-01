@@ -159,6 +159,10 @@ def main() -> None:
     }
 
     private void armFengmiStallWatch() {
+        armFengmiStallWatch(30000L);
+    }
+
+    private void armFengmiStallWatch(long delayMs) {
         final int generation = ++mFengmiStallWatchGen;
         long position = -1;
         try {
@@ -177,7 +181,15 @@ def main() -> None:
             } catch (Throwable ignored) {
             }
             mVod.playbackError("缓冲超时，自动切换播放源");
-        }, 15000L);
+        }, delayMs);
+    }
+
+    private void maybeArmFastStallFromRemark(String remark) {
+        if (remark == null || remark.isEmpty()) return;
+        String r = remark;
+        if (r.contains(\"未识别\") || r.contains(\"已失效\") || r.contains(\"链接失效\") || r.contains(\"提取码\") || r.contains(\"已过期\") || r.contains(\"无法播放\")) {
+            armFengmiStallWatch(8000L);
+        }
     }
 
 """
@@ -188,12 +200,14 @@ def main() -> None:
                     "            case Player.STATE_ENDED:\n                cancelFengmiStallWatch();\n", rel + " ended")
         text = once(text, "    protected void onError(String msg) {\n        mVod.playbackError(msg);",
                     "    protected void onError(String msg) {\n        cancelFengmiStallWatch();\n        mVod.playbackError(msg);", rel + " error")
+        text = once(text, "        setText(mBinding.remark, 0, item.getRemarks());\n",
+                    "        setText(mBinding.remark, 0, item.getRemarks());\n        maybeArmFastStallFromRemark(item.getRemarks());\n", rel + " remark")
         text = once(text, "    protected void onDestroy() {\n",
                     "    protected void onDestroy() {\n        cancelFengmiStallWatch();\n", rel + " destroy")
         text = text.replace("    private void cancelFengmiStallWatch() {",
                             "    // " + MARK + "\n    private void cancelFengmiStallWatch() {", 1)
         path.write_text(text, encoding="utf-8")
-    print("[auto-change] toggle, error fallback gate, and 15-second stalled-buffer recovery wired")
+    print("[auto-change] toggle, error fallback gate, and 30-second stalled-buffer recovery wired")
 
 if __name__ == "__main__":
     main()
