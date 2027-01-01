@@ -120,6 +120,38 @@ NEW_MPV_TRACKS = """        effect.applyVideoEffect();
 """
 
 
+OLD_RENDER = """        if (state.isSelectFirstSource() && state.hasSources()) nextSource();
+        else host.renderSources(state.getSources());
+"""
+
+NEW_RENDER = """        if (state.isSelectFirstSource() && state.hasSources()) nextSource();
+        else if (!state.isAutoFallback()) host.renderSources(state.getSources());
+"""
+
+OLD_NEXTSRC = """    private void nextSource() {
+        if (!state.hasSources()) return;
+        Vod item = state.removeFirstSource();
+        host.renderSources(state.getSources());
+"""
+
+NEW_NEXTSRC = """    private void nextSource() {
+        if (!state.hasSources()) return;
+        Vod item = state.removeFirstSource();
+        if (!state.isAutoFallback()) host.renderSources(state.getSources()); // fengmi.fallback-keyword: 自动兜底不展示其他来源
+"""
+
+OLD_MANUAL = """    void manualSwitchSource() {
+        fallbackToNextSource(true);
+    }
+"""
+
+NEW_MANUAL = """    void manualSwitchSource() {
+        state.setAutoFallback(false); // fengmi.fallback-keyword: 手动换源时恢复展示来源列表
+        fallbackToNextSource(true);
+    }
+"""
+
+
 def patch(rel: str, old: str, new: str, label: str) -> None:
     path = ROOT / rel
     if not path.is_file():
@@ -139,6 +171,9 @@ def main() -> None:
     patch(POLICY, OLD_EMPTY, NEW_EMPTY, "emptyDetail")
     patch(POLICY, OLD_SEARCH, NEW_SEARCH, "search")
     patch(POLICY, OLD_RESULT, NEW_RESULT, "onSearchResult")
+    patch(POLICY, OLD_RENDER, NEW_RENDER, "autoHideSources")
+    patch(POLICY, OLD_NEXTSRC, NEW_NEXTSRC, "nextSource hide")
+    patch(POLICY, OLD_MANUAL, NEW_MANUAL, "manualSwitchSource")
     patch(MPV_ENGINE, OLD_MPV_TRACKS, NEW_MPV_TRACKS, "MpvPlayerEngine.onTracksChanged")
     print("[fallback-keyword] done")
 

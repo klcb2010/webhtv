@@ -22,7 +22,31 @@ public final class MpvScreenshot {
 
     private static volatile String lastError = "";
 
+    private static final StringBuilder fengmiMpvLog = new StringBuilder();
+    private static volatile boolean fengmiLogHooked;
+
     private MpvScreenshot() {}
+
+    private static void hookMpvLog() {
+        if (fengmiLogHooked) return;
+        fengmiLogHooked = true;
+        try {
+            is.xyz.mpv.MPVLib.addLogObserver((prefix, level, text) -> {
+                try {
+                    if (text == null) return;
+                    String s = text.toLowerCase(java.util.Locale.ROOT);
+                    if (s.contains("screenshot") || s.contains("snapshot") || s.contains("error") || s.contains("fail")) {
+                        synchronized (fengmiMpvLog) {
+                            if (fengmiMpvLog.length() > 800) fengmiMpvLog.setLength(0);
+                            fengmiMpvLog.append('[').append(prefix).append(']').append(text.trim()).append(" | ");
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
 
     public static String lastError() {
         String e = lastError;
@@ -43,6 +67,7 @@ public final class MpvScreenshot {
         }
         File out = null;
         try {
+            hookMpvLog();
             File dir = activity.getCacheDir();
             if (dir == null || (!dir.exists() && !dir.mkdirs())) {
                 fail("no-cache-dir");
@@ -90,6 +115,15 @@ public final class MpvScreenshot {
                 return thumb;
             }
             fail("rc=" + rc1 + "/" + rc2 + ",file=" + (out.isFile() ? out.length() : -1));
+            try {
+                String mpvlog;
+                synchronized (fengmiMpvLog) {
+                    mpvlog = fengmiMpvLog.toString();
+                }
+                if (mpvlog.length() > 600) mpvlog = mpvlog.substring(mpvlog.length() - 600);
+                if (!mpvlog.isEmpty()) ModDebugLog.i("MpvScreenshot", "mpvlog: " + mpvlog);
+            } catch (Throwable ignored) {
+            }
             return null;
         } catch (Throwable e) {
             fail("ex:" + e.getClass().getSimpleName());

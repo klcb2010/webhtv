@@ -13,11 +13,18 @@ import java.util.Locale;
 public final class PanSiteHelper {
 
     private static final String[] PAN_KEYS = {
-            "网盘", "云盘", "阿里", "夸克", "百度", "迅雷", "uc盘", "uc网盘", "UC",
-            "天翼", "115", "123盘", "123云", "pikpak", "alist", "openlist",
-            "pan", "alipan", "aliyun", "quark", "baidu", "xunlei", "thunder",
+            "网盘", "云盘", "阿里", "夸克", "百度", "迅雷", "uc盘", "uc网盘", "uc浏览器",
+            "天翼", "115网盘", "123盘", "123云", "pikpak", "alist", "openlist",
+            "pansou", "alipan", "aliyun", "quark", "baidu", "xunlei", "thunder",
             "觅盘", "盘搜", "seed", "推送", "magnet", "磁力", "网盘搜", "云盘搜",
             "九七", "soai", "csp_soai", "yiso", "易搜", "盘搜搜"
+    };
+
+    /** 只在 API/JAR/KEY 这种英文串上匹配的窄词表；ext/json 等大字段不参与判定（会大量误命中）。 */
+    private static final String[] PAN_API_KEYS = {
+            "pansou", "mipan", "pikpak", "aliyundrive", "alipan", "quark", "uc.cn",
+            "115.com", "pan.baidu", "pan.quark", "xunlei", "thunder", "cloud.189",
+            "alist", "openlist", "seedhub", "yiso", "soai", "csp_seed", "csp_soai"
     };
 
     private static final String[] MUSIC_KEYS = {
@@ -41,16 +48,11 @@ public final class PanSiteHelper {
 
     public static boolean isPanSite(Site site) {
         if (site == null) return false;
-        if (containsAny(site.getName(), PAN_KEYS)
-                || containsAny(site.getKey(), PAN_KEYS)
-                || containsAny(site.getApi(), PAN_KEYS)
-                || containsAny(site.getExt(), PAN_KEYS)
-                || containsAny(site.getJar(), PAN_KEYS)
-                || containsAny(site.getClick(), PAN_KEYS)
-                || containsAny(site.getPlayUrl(), PAN_KEYS)) return true;
-        for (String category : site.getCategories()) {
-            if (containsAny(category, PAN_KEYS)) return true;
-        }
+        // 只看名称/KEY/API：ext、jar、playUrl、分类名里常有 pan/uc 等子串，之前会让所有站点都判成网盘。
+        if (containsAny(site.getName(), PAN_KEYS)) return true;
+        if (containsAny(site.getKey(), PAN_KEYS)) return true;
+        if (containsAny(site.getKey(), PAN_API_KEYS)) return true;
+        if (containsAny(site.getApi(), PAN_API_KEYS)) return true;
         return false;
     }
 

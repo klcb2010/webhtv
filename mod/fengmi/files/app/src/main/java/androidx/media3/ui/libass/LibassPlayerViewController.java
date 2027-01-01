@@ -49,6 +49,9 @@ public final class LibassPlayerViewController {
   @Nullable private View subtitleOverlay;
   private boolean listenerRegistered;
   private long fengmiCueLogAt;
+  private boolean fengmiAssActive;
+  @Nullable private android.widget.TextView fengmiCueView;
+  private long fengmiCueStyleAt;
 
   private final Player.Listener playerListener =
       new Player.Listener() {
@@ -58,6 +61,21 @@ public final class LibassPlayerViewController {
             playbackSession.setActiveTracks(tracks);
           } catch (Throwable ignored) {
             // Never let subtitle bookkeeping break playback.
+          }
+          try {
+            boolean ass = false;
+            if (tracks != null) {
+              for (Tracks.Group g : tracks.getGroups()) {
+                if (g.getType() != androidx.media3.common.C.TRACK_TYPE_TEXT) continue;
+                for (int i = 0; i < g.length; i++) {
+                  if (!g.isTrackSelected(i)) continue;
+                  String m = g.getTrackFormat(i).sampleMimeType;
+                  if (m != null && (m.contains("ass") || m.contains("ssa"))) ass = true;
+                }
+              }
+            }
+            fengmiAssActive = ass;
+          } catch (Throwable ignored) {
           }
           com.fongmi.android.tv.player.subtitle.ExoSubtitleFix.onTracks(player, tracks);
         }
@@ -86,6 +104,7 @@ public final class LibassPlayerViewController {
         @Override
         public void onCues(androidx.media3.common.text.CueGroup cueGroup) {
           try {
+            fengmiRenderCue(cueGroup);
             long now = System.currentTimeMillis();
             if (now - fengmiCueLogAt < 3000L) {
               return;
@@ -108,7 +127,39 @@ public final class LibassPlayerViewController {
             SubtitleView vs = playerView == null ? null : playerView.getSubtitleView();
             String vsInfo = vs == null ? "null" : (vs.getClass().getSimpleName() + " vis=" + vs.getVisibility()
               + " shown=" + vs.isShown() + " w=" + vs.getWidth() + " h=" + vs.getHeight() + " child=" + vs.getChildCount());
-            com.fongmi.android.tv.utils.ModDebugLog.i("ExoSubtitle", "cues=" + count + " real=" + real + " text=" + text + " view=" + vsInfo);
+            StringBuilder fengmiCueDbg = new StringBuilder();
+            try {
+              if (vs != null && vs.getChildCount() > 0) {
+                for (int i = 0; i < Math.min(3, vs.getChildCount()); i++) {
+                  android.view.View c = vs.getChildAt(i);
+                  fengmiCueDbg.append(" c").append(i).append('=').append(c.getClass().getSimpleName())
+                    .append(" vis=").append(c.getVisibility())
+                    .append(" a=").append(c.getAlpha())
+                    .append(" w=").append(c.getWidth()).append(" h=").append(c.getHeight());
+                  if (c instanceof android.widget.TextView) {
+                    android.widget.TextView tv = (android.widget.TextView) c;
+                    String tt = String.valueOf(tv.getText());
+                    if (tt.length() > 30) tt = tt.substring(0, 30);
+                    fengmiCueDbg.append(" t=[").append(tt).append("] col=#").append(Integer.toHexString(tv.getCurrentTextColor()))
+                      .append(" sz=").append(tv.getTextSize());
+                  }
+                }
+              }
+              if (vs != null) {
+                int[] loc = new int[2];
+                vs.getLocationOnScreen(loc);
+                fengmiCueDbg.append(" loc=").append(loc[0]).append(',').append(loc[1]);
+                android.view.ViewParent vp = vs.getParent();
+                if (vp instanceof android.view.View) {
+                  android.view.View pv2 = (android.view.View) vp;
+                  fengmiCueDbg.append(" parent=").append(pv2.getClass().getSimpleName())
+                    .append(" vis=").append(pv2.getVisibility())
+                    .append(" kids=").append(pv2 instanceof android.view.ViewGroup ? ((android.view.ViewGroup) pv2).getChildCount() : -1);
+                }
+              }
+            } catch (Throwable ignored) {
+            }
+            com.fongmi.android.tv.utils.ModDebugLog.i("ExoSubtitle", "cues=" + count + " real=" + real + " text=" + text + " view=" + vsInfo + fengmiCueDbg);
           } catch (Throwable ignored) {
             // Never let subtitle bookkeeping break playback.
           }
@@ -132,6 +183,13 @@ public final class LibassPlayerViewController {
       return;
     }
     detachOverlay();
+    try {
+      if (fengmiCueView != null && fengmiCueView.getParent() instanceof ViewGroup) {
+        ((ViewGroup) fengmiCueView.getParent()).removeView(fengmiCueView);
+      }
+    } catch (Throwable ignored) {
+    }
+    fengmiCueView = null;
     this.playerView = playerView;
     if (playerView == null) {
       return;
@@ -157,6 +215,91 @@ public final class LibassPlayerViewController {
     }
   }
 
+  @Nullable
+  private android.widget.TextView fengmiEnsureCueView() {
+    try {
+      if (fengmiCueView != null) return fengmiCueView;
+      PlayerView pv = playerView;
+      if (pv == null) return null;
+      android.widget.TextView tv = new android.widget.TextView(pv.getContext());
+      tv.setVisibility(View.GONE);
+      tv.setGravity(android.view.Gravity.CENTER);
+      tv.setIncludeFontPadding(false);
+      tv.setTextColor(android.graphics.Color.YELLOW);
+      tv.setShadowLayer(4f, 0f, 2f, android.graphics.Color.BLACK);
+      android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT,
+          android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+      lp.bottomMargin = 80;
+      pv.addView(tv, lp);
+      fengmiCueView = tv;
+      fengmiCueStyleAt = 0L;
+      return tv;
+    } catch (Throwable ignored) {
+      return null;
+    }
+  }
+
+  /** fengmi: EXO 文本字幕兜底自绘（原 SubtitleView 收不到/不绘制字时接管显示）。 */
+  private void fengmiRenderCue(@Nullable androidx.media3.common.text.CueGroup cueGroup) {
+    try {
+      if (fengmiAssActive) return;
+      StringBuilder all = new StringBuilder();
+      if (cueGroup != null) {
+        for (androidx.media3.common.text.Cue cue : cueGroup.cues) {
+          if (cue == null || cue.text == null) continue;
+          String s = cue.text.toString();
+          if (s.length() == 0) continue;
+          if (all.length() > 0) all.append('\n');
+          all.append(s);
+        }
+      }
+      android.widget.TextView tv = fengmiEnsureCueView();
+      if (tv == null) return;
+      if (all.length() == 0) {
+        if (tv.getVisibility() != View.GONE) tv.setVisibility(View.GONE);
+        return;
+      }
+      long now = System.currentTimeMillis();
+      if (now - fengmiCueStyleAt > 1500L) {
+        fengmiCueStyleAt = now;
+        int color = android.graphics.Color.YELLOW;
+        android.graphics.Typeface tf = android.graphics.Typeface.SANS_SERIF;
+        float scale = 1.0f;
+        try {
+          color = com.fongmi.android.tv.setting.Setting.getSubtitleColorArgb();
+          tf = com.fongmi.android.tv.setting.Setting.getSubtitleTypeface();
+          scale = com.fongmi.android.tv.setting.Setting.getEffectiveSubtitleFontScale();
+        } catch (Throwable ignored) {
+        }
+        int h = playerView == null ? 0 : playerView.getHeight();
+        if (h <= 0) h = tv.getResources().getDisplayMetrics().heightPixels;
+        float size = Math.max(14f, h * 0.0533f * Math.max(0.5f, scale));
+        tv.setTextColor(color);
+        tv.setTypeface(tf);
+        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+        tv.setShadowLayer(Math.max(3f, size * 0.07f), 0f, Math.max(1f, size * 0.04f), android.graphics.Color.BLACK);
+        try {
+          ViewGroup.LayoutParams lp = tv.getLayoutParams();
+          if (lp instanceof android.widget.FrameLayout.LayoutParams) {
+            ((android.widget.FrameLayout.LayoutParams) lp).bottomMargin = (int) (h * 0.085f);
+            tv.setLayoutParams(lp);
+          }
+        } catch (Throwable ignored) {
+        }
+      }
+      tv.setText(all.toString());
+      if (tv.getVisibility() != View.VISIBLE) tv.setVisibility(View.VISIBLE);
+      try {
+        SubtitleView vs = playerView == null ? null : playerView.getSubtitleView();
+        if (vs != null && vs.getVisibility() != View.INVISIBLE) vs.setVisibility(View.INVISIBLE);
+      } catch (Throwable ignored) {
+      }
+    } catch (Throwable ignored) {
+    }
+  }
+
   /** Releases the binding to the current player view. */
   public void close() {
     if (listenerRegistered) {
@@ -164,6 +307,13 @@ public final class LibassPlayerViewController {
       listenerRegistered = false;
     }
     detachOverlay();
+    try {
+      if (fengmiCueView != null && fengmiCueView.getParent() instanceof ViewGroup) {
+        ((ViewGroup) fengmiCueView.getParent()).removeView(fengmiCueView);
+      }
+    } catch (Throwable ignored) {
+    }
+    fengmiCueView = null;
     playerView = null;
     secondarySubtitleView = null;
     secondaryViewConfigurator = null;
