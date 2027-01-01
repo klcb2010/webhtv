@@ -332,7 +332,15 @@ jobs:
           sed -i -E "s/versionCode [0-9]+/versionCode ${VERSION_CODE}/" app/build.gradle
           grep -nE 'versionCode|versionName' app/build.gradle
 
+      - name: Cache Python Runtime APKs
+        id: python-runtime-cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/fengmi-python-runtime
+          key: fengmi-python-runtime-v1-tv-5bf18d6ae8b0-116-1.1.6-fengmi1-${{ hashFiles('scripts/sync_python_runtime.py', 'runtime/**', 'chaquo/**', 'gradle/**') }}
+
       - name: Build legacy-compatible Python runtime module
+        if: steps.python-runtime-cache.outputs.cache-hit != 'true'
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -357,7 +365,26 @@ jobs:
           test -n "$ARM32" && test -s "$ARM32" || { echo "ERROR: arm32 Python runtime APK missing"; exit 1; }
           cp "$ARM64" dist/runtime-python-1.1.6-fengmi1-arm64-v8a.apk
           cp "$ARM32" dist/runtime-python-1.1.6-fengmi1-armeabi-v7a.apk
+          mkdir -p .cache/fengmi-python-runtime
+          cp dist/runtime-python-1.1.6-fengmi1-*.apk .cache/fengmi-python-runtime/
 
+      - name: Restore Python Runtime APKs from cache
+        if: steps.python-runtime-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp .cache/fengmi-python-runtime/runtime-python-1.1.6-fengmi1-*.apk dist/
+          test -s dist/runtime-python-1.1.6-fengmi1-arm64-v8a.apk
+          test -s dist/runtime-python-1.1.6-fengmi1-armeabi-v7a.apk
+          echo "Restored both Python Runtime APKs from Actions cache"
+
+      - name: Prepare Python Runtime catalog
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
           curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" \
             "https://api.github.com/repos/FongMi/Release/releases/tags/module" \
             -o /tmp/fongmi-module-release.json
@@ -403,6 +430,7 @@ jobs:
               stream.write("\n")
           print("Prepared Fengmi Python runtime 1.1.6-fengmi1 for both ABIs")
           PY
+
 
       - name: Build release APK (leanback)
         shell: bash
