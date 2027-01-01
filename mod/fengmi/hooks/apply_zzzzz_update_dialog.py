@@ -112,7 +112,7 @@ LAYOUT = """<?xml version="1.0" encoding="utf-8"?>
         android:textColor="#FFFFFF"
         android:textSize="15sp"
         android:gravity="center"
-        android:allCaps="false"
+        android:textAllCaps="false"
         android:backgroundTint="#0B57D0" />
 </androidx.appcompat.widget.LinearLayoutCompat>
 """
