@@ -2,7 +2,7 @@
 """Fengmi mod base patch: rebrand the pure FongMi release tree.
 
 - applicationId: com.fongmi.android.tv -> com.fongmi.android.plus
-- app name: 影视plus
+- app name: 影视Plus
 - copy mod/fengmi/files/** before applying the final branding values.
 """
 from __future__ import annotations
@@ -16,8 +16,8 @@ ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 MOD = Path(__file__).resolve().parent.parent  # mod/fengmi
 
 APP_ID = "com.fongmi.android.plus"
-APP_NAME = "影视plus"
-APP_NAME_TW = "影视plus"
+APP_NAME = "影视Plus"
+APP_NAME_TW = "影视Plus"
 
 
 def patch_application_id() -> None:
