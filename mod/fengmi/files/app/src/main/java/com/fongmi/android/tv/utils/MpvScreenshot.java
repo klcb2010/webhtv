@@ -76,8 +76,10 @@ public final class MpvScreenshot {
             out = new File(dir, "mpv_shot_" + System.currentTimeMillis() + ".png");
             if (out.exists()) out.delete();
 
-            // 软渲染截图：硬件解码 / 特殊 vo 下自带渲染路径截图会失败。
-            MpvCommand.setString("screenshot-sw", "yes");
+            // 关键：screenshot-sw=no（默认）才会走 mpv 的 VOCTRL_SCREENSHOT —— 由 vo(gpu/gpu-next)
+            // 从渲染管线直接读回帧：硬解也能截，且是渲染后的颜色（HDR 已 tone-map、full range）。
+            // 之前设成 yes 会强制 software 路径（从 CPU 帧取），mediacodec 硬解帧读不回来必失败。
+            MpvCommand.setString("screenshot-sw", "no");
 
             Object player = null;
             try {
@@ -87,6 +89,7 @@ public final class MpvScreenshot {
             ModDebugLog.i("MpvScreenshot", "start player=" + (player == null ? "null" : player.getClass().getName()) + " | " + MpvCommand.describe());
 
             String path = out.getAbsolutePath();
+            boolean swShot = false;
             // media3 mpvplayer 自己发命令走的是 enqueueCommand（command() 在这个 mpv 运行时恒返回 -12）
             int rc1 = MpvCommand.enqueue("screenshot-to-file", path, "video");
             waitForFile(out, 2500L);
@@ -96,6 +99,8 @@ public final class MpvScreenshot {
                 waitForFile(out, 1200L);
             }
             if (!isValid(out)) {
+                // GPU 渲染截图（VOCTRL_SCREENSHOT）也不行时才走下面这条：切 hwdec 让 mpv 退回 software 截图
+                swShot = true;
                 // hwdec=mediacodec 的硬解帧做不了 mpv 软件截图（mpv log: Taking screenshot failed）
                 // → 先切 mediacodec-copy（copy-back，画面观感与硬解一致，不必整段软解），
                 //   仍失败再切 hwdec=no 软解；截完恢复原 hwdec。
@@ -137,8 +142,8 @@ public final class MpvScreenshot {
             if (isValid(out)) {
                 Bitmap shot = decode(out);
                 if (shot != null) {
-                    shot = processColor(shot);
-                    ModDebugLog.i("MpvScreenshot", "ok size=" + shot.getWidth() + "x" + shot.getHeight() + " rc=" + rc1 + "/" + rc2);
+                    shot = processColor(shot, swShot);
+                    ModDebugLog.i("MpvScreenshot", "ok size=" + shot.getWidth() + "x" + shot.getHeight() + " rc=" + rc1 + "/" + rc2 + " gpu=" + !swShot);
                     return shot;
                 }
             }
@@ -171,7 +176,7 @@ public final class MpvScreenshot {
      * （PNG 按 full range 解释，不展开会黑位停 16 → 发灰）。
      * 不做任何加亮/色调映射 —— 亮度用个性设置里的 MPV截图亮度/对比度自己调。
      */
-    private static Bitmap processColor(Bitmap shot) {
+    private static Bitmap processColor(Bitmap shot, boolean swShot) {
         if (shot == null) return null;
         try {
             String gamma = MpvCommand.getString("video-params/gamma");
@@ -180,8 +185,9 @@ public final class MpvScreenshot {
             String levels = MpvCommand.getString("video-params/colorlevels");
             String sigPeak = MpvCommand.getString("video-params/sig-peak");
             ModDebugLog.i("MpvScreenshot", "params gamma=" + gamma + " light=" + light + " primaries=" + primaries
-                    + " levels=" + levels + " sigPeak=" + sigPeak);
-            if (levels != null && levels.toLowerCase(java.util.Locale.ROOT).contains("limited")) {
+                    + " levels=" + levels + " sigPeak=" + sigPeak + " sw=" + swShot);
+            // GPU 渲染截图（VOCTRL_SCREENSHOT）出来的已经是渲染后的 full-range RGB，不能再展开。
+            if (swShot && levels != null && levels.toLowerCase(java.util.Locale.ROOT).contains("limited")) {
                 Bitmap m = ScreenshotToneMap.expandLimited(shot);
                 if (m != null && m != shot) {
                     try { shot.recycle(); } catch (Throwable ignored) {}
