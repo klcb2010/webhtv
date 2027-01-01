@@ -105,6 +105,7 @@ public final class MpvScreenshot {
                 } catch (Throwable ignored) {
                 }
                 if (hwdec != null && !hwdec.isEmpty() && !"no".equalsIgnoreCase(hwdec)) {
+                    boolean keepCopy = false;
                     if (hwdec.contains("mediacodec") && !hwdec.startsWith("mediacodec-copy")) {
                         ModDebugLog.i("MpvScreenshot", "retry with hwdec=mediacodec-copy (was " + hwdec + ")");
                         MpvCommand.setString("hwdec", "mediacodec-copy");
@@ -117,6 +118,7 @@ public final class MpvScreenshot {
                             rc2 = MpvCommand.enqueue("screenshot-to-file", path);
                             waitForFile(out, 1500L);
                         }
+                        if (isValid(out)) keepCopy = true;
                     }
                     if (!isValid(out)) {
                         ModDebugLog.i("MpvScreenshot", "retry with hwdec=no (was " + hwdec + ")");
@@ -131,7 +133,12 @@ public final class MpvScreenshot {
                             waitForFile(out, 1500L);
                         }
                     }
-                    MpvCommand.setString("hwdec", hwdec);
+                    if (keepCopy) {
+                        // 不再切回原 hwdec：copy-back 解码器本身就能截图，后续截图零切换、不闪。
+                        ModDebugLog.i("MpvScreenshot", "keep hwdec=mediacodec-copy for next screenshots");
+                    } else {
+                        MpvCommand.setString("hwdec", hwdec);
+                    }
                 }
             }
             if (isValid(out)) {
@@ -167,8 +174,9 @@ public final class MpvScreenshot {
     }
 
     /**
-     * 截图保持 mpv 单帧原样（不做任何亮度/色彩改动）——亮度调节交给播放器个性设置里的全局加亮。
-     * 只把 video-params 记日志，便于确认源是不是 HDR 以及参数。
+     * 只做电平校正：video-params/colorlevels=limited 时把 16-235 展开成 0-255
+     * （PNG 按 full range 解释，不展开会黑位停 16 → 发灰）。
+     * 不做任何加亮/色调映射 —— 亮度用个性设置里的 MPV截图亮度/对比度自己调。
      */
     private static Bitmap processColor(Bitmap shot) {
         if (shot == null) return null;
@@ -180,6 +188,14 @@ public final class MpvScreenshot {
             String sigPeak = MpvCommand.getString("video-params/sig-peak");
             ModDebugLog.i("MpvScreenshot", "params gamma=" + gamma + " light=" + light + " primaries=" + primaries
                     + " levels=" + levels + " sigPeak=" + sigPeak);
+            if (levels != null && levels.toLowerCase(java.util.Locale.ROOT).contains("limited")) {
+                Bitmap m = ScreenshotToneMap.expandLimited(shot);
+                if (m != null && m != shot) {
+                    try { shot.recycle(); } catch (Throwable ignored) {}
+                    shot = m;
+                }
+                ModDebugLog.i("MpvScreenshot", "limited range 16-235 expanded");
+            }
         } catch (Throwable ignored) {
         }
         return shot;
