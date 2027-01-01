@@ -1,4 +1,4 @@
-name: FengMi 5.8.9 Build (fengmi)
+name: 影视plus 5.8.9 Build (fengmi)
 
 # fengmi = FongMi/TV 5.8.9 source + mod/fengmi injection.
 #   Stage A: compile FongMi-compatible Media3 AARs from source (Diaojiangjun/media)
@@ -8,7 +8,7 @@ name: FengMi 5.8.9 Build (fengmi)
 #            WebDAV sync entry, runtime-module signer skip, MPV per-engine audio/video decoder preferences, preload fallback recursion fix)
 #   Stage D: 4 release APKs (leanback/mobile x arm64-v8a/armeabi-v7a)
 #   Preload thread range follows fish-shell: 1-10; ahead window uses the fish-shell forward limit.
-#   Stage E: publish Release "fengmi-5.8.9-YYYYMMDD-HHMM"
+#   Stage E: publish Release "影视plus fengmi-5.8.9-YYYYMMDD-HHMM"
 #   Cache: Stage A / A2 AARs are cached with actions/cache (keys pinned to the source SHAs),
 #          so later runs skip the ~17 min media3 build and the ~4 min libass build.
 
@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build FengMi 5.8.9 + fengmi mod
+    name: Build 影视plus 5.8.9 + fengmi mod
     runs-on: ubuntu-22.04
     timeout-minutes: 240
     steps:
@@ -468,7 +468,7 @@ jobs:
               "published_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
               "draft": False,
               "prerelease": False,
-              "body": "影视plus ${tag}",
+              "body": f"影视plus {tag}",
               "assets": assets,
           }]
           Path("dist/fengmi-update.json").write_text(
