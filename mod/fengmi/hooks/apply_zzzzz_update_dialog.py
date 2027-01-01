@@ -104,7 +104,8 @@ LAYOUT = """<?xml version="1.0" encoding="utf-8"?>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/confirm"
-        android:layout_width="match_parent"
+        android:layout_width="180dp"
+        android:layout_gravity="center_horizontal"
         android:layout_height="48dp"
         android:layout_marginTop="18dp"
         android:text="@string/update_confirm"
