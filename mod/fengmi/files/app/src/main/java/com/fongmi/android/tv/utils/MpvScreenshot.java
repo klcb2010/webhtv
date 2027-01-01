@@ -89,17 +89,38 @@ public final class MpvScreenshot {
             String path = out.getAbsolutePath();
             // media3 mpvplayer 自己发命令走的是 enqueueCommand（command() 在这个 mpv 运行时恒返回 -12）
             int rc1 = MpvCommand.enqueue("screenshot-to-file", path, "video");
-            waitForFile(out, 4000L);
+            waitForFile(out, 2500L);
             int rc2 = 0;
             if (!isValid(out)) {
                 rc2 = MpvCommand.enqueue("screenshot-to-file", path);
-                waitForFile(out, 2500L);
+                waitForFile(out, 1200L);
             }
             if (!isValid(out)) {
-                // 再试直接 command 通道
-                int rc3 = MpvCommand.command("screenshot-to-file", path, "video");
-                waitForFile(out, 1500L);
-                rc2 = rc2 == 0 ? rc3 : rc2;
+                // hwdec=mediacodec 的硬解帧做不了 mpv 软件截图（mpv log: Taking screenshot failed）
+                // → 临时切软解（hwdec=no）让解码器重建再截，截完恢复原 hwdec。
+                String hwdec = null;
+                try {
+                    hwdec = MpvCommand.getString("hwdec");
+                } catch (Throwable ignored) {
+                }
+                if (hwdec != null && !hwdec.isEmpty() && !"no".equalsIgnoreCase(hwdec)) {
+                    ModDebugLog.i("MpvScreenshot", "retry with hwdec=no (was " + hwdec + ")");
+                    MpvCommand.setString("hwdec", "no");
+                    try {
+                        Thread.sleep(2000L);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
+                    if (!isValid(out)) {
+                        rc2 = MpvCommand.enqueue("screenshot-to-file", path, "video");
+                        waitForFile(out, 4000L);
+                    }
+                    if (!isValid(out)) {
+                        rc2 = MpvCommand.enqueue("screenshot-to-file", path);
+                        waitForFile(out, 1500L);
+                    }
+                    MpvCommand.setString("hwdec", hwdec);
+                }
             }
             if (isValid(out)) {
                 Bitmap shot = decode(out);

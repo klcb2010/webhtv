@@ -82,7 +82,8 @@ public final class MpvCommand {
                 + ", sub-fonts-dir=" + getString("sub-fonts-dir")
                 + ", sub-ass-override=" + getString("sub-ass-override")
                 + ", embeddedfonts=" + getString("embeddedfonts")
-                + ", screenshot-sw=" + getString("screenshot-sw");
+                + ", screenshot-sw=" + getString("screenshot-sw")
+                + ", hwdec=" + getString("hwdec");
     }
 
     /**
