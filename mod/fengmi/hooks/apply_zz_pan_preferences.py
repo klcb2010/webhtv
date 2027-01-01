@@ -106,6 +106,25 @@ def patch_mobile_collect():
    a="mSites = VodConfig.get().getSites().stream().filter(Site::isSearchable).toList();"
    b="mSites = new java.util.ArrayList<>(VodConfig.get().getSites().stream().filter(Site::isSearchable).toList());\n        com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredSites(mSites);"
    t=once(t,a,b,"mobile setSites")
+ if "mPanCollects" not in t:
+  a="    private List<Site> mSites;\n"
+  b=("    private List<Site> mSites;\n"
+     "    private final java.util.List<Collect> mPanCollects = new java.util.ArrayList<>(); // "+MARK+"\n"
+     "    private final java.util.List<Vod> mPanAllVods = new java.util.ArrayList<>();\n"
+     "    private Collect mPanAllCollect;\n")
+  t=once(t,a,b,"mobile collect fields")
+ a="""    private void search() {
+        if (mSites.isEmpty()) return;
+        mCollectAdapter.setItems(List.of(Collect.all()), () -> mViewModel.searchContent(mSites, getKeyword(), false));
+    }"""
+ b="""    private void search() {
+        if (mSites.isEmpty()) return;
+        mPanCollects.clear();
+        mPanAllVods.clear();
+        mPanAllCollect = Collect.all();
+        mCollectAdapter.setItems(List.of(mPanAllCollect), () -> mViewModel.searchContent(mSites, getKeyword(), false));
+    }"""
+ if "mPanAllCollect = Collect.all();" not in t: t=once(t,a,b,"mobile search")
  a="""    private void setCollect(Result result) {
         if (result == null || result.getList().isEmpty()) return;
         if (mCollectAdapter.getPosition() == 0) mSearchAdapter.addAll(result.getList());
@@ -114,13 +133,27 @@ def patch_mobile_collect():
     }"""
  b="""    private void setCollect(Result result) {
         if (result == null || result.getList().isEmpty()) return;
-        List<com.fongmi.android.tv.bean.Vod> items = new java.util.ArrayList<>(result.getList());
+        List<Vod> items = new java.util.ArrayList<>(result.getList());
         com.fongmi.android.tv.utils.PanSiteHelper.sortPreferredVods(items);
-        if (mCollectAdapter.getPosition() == 0) mSearchAdapter.addAll(items);
-        mCollectAdapter.addPreferred(Collect.create(items));
-        mCollectAdapter.add(items);
+        Collect incoming = Collect.create(items);
+        Collect merged = null;
+        for (Collect c : mPanCollects) if (c.equals(incoming)) { merged = c; break; }
+        if (merged == null) mPanCollects.add(incoming);
+        else merged.getList().addAll(items);
+        mPanAllVods.addAll(items);
+        List<Vod> allSorted = com.fongmi.android.tv.utils.PanSiteHelper.sortPlaybackVods(mPanAllVods);
+        if (mPanAllCollect == null) mPanAllCollect = Collect.all();
+        mPanAllCollect.getList().clear();
+        mPanAllCollect.getList().addAll(allSorted);
+        List<Collect> display = new java.util.ArrayList<>();
+        display.add(mPanAllCollect);
+        display.addAll(com.fongmi.android.tv.utils.PanSiteHelper.orderPreferredCollects(mPanCollects));
+        mCollectAdapter.setItems(display);
+        if (mCollectAdapter.getPosition() == 0) {
+            mSearchAdapter.setItems(new java.util.ArrayList<>(allSorted));
+        }
     }"""
- if "mCollectAdapter.addPreferred(" not in t:t=once(t,a,b,"mobile setCollect")
+ if "mPanAllVods.addAll(items);" not in t: t=once(t,a,b,"mobile setCollect")
  a="""    private void setSearch(Result result) {
         if (result == null) return;
         mScroller.endLoading(result);
@@ -140,36 +173,8 @@ def patch_mobile_collect():
         }
         if (same) mSearchAdapter.addAll(items);
     }"""
- if "sortPreferredVods(mCollectAdapter.getActivated().getList())" not in t:t=once(t,a,b,"mobile setSearch")
- patch_mobile_collect_adapter()
+ if "sortPreferredVods(mCollectAdapter.getActivated().getList())" not in t: t=once(t,a,b,"mobile setSearch")
  p.write_text(t,encoding="utf-8")
-
-def patch_mobile_collect_adapter():
- rel="app/src/mobile/java/com/fongmi/android/tv/ui/adapter/CollectAdapter.java"
- p,t=get(rel)
- if "addPreferred(" in t:return
- a="""    public void add(List<Vod> items) {
-        if (getItemCount() == 0) return;
-        getItem(0).getList().addAll(items);
-    }"""
- b=a+"""
-
-    public void addPreferred(Collect item) {
-        try {
-            if (com.fongmi.android.tv.setting.Setting.isSearchPreferActive()
-                    && com.fongmi.android.tv.utils.PanSiteHelper.matchesSearchPreferCollect(item)
-                    && getItemCount() > 1) {
-                List<Collect> current = new java.util.ArrayList<>(getItems());
-                current.add(1, item);
-                setItems(current);
-                return;
-            }
-        } catch (Throwable ignored) {
-        }
-        add(item);
-    }"""
- p.write_text(once(t,a,b,"mobile CollectAdapter addPreferred"),encoding="utf-8")
-
 
 def patch_tv_collect():
  rel="app/src/leanback/java/com/fongmi/android/tv/ui/activity/CollectActivity.java"

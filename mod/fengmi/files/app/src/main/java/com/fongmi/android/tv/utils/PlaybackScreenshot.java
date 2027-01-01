@@ -41,8 +41,11 @@ public final class PlaybackScreenshot {
             Bitmap frame = MpvScreenshot.captureVideoFrame(activity, playerView);
             if (frame != null) saveAsync(activity, frame, callback, main);
             else {
-                ModDebugLog.w("PlaybackScreenshot", "MPV original-frame export failed");
-                notifyError(main, callback, "截图失败：MPV 原画帧导出失败");
+                String reason = MpvScreenshot.lastError();
+                ModDebugLog.w("PlaybackScreenshot", "MPV original-frame export failed: " + reason);
+                notifyError(main, callback, reason == null || reason.isEmpty()
+                        ? "截图失败：MPV 原画帧导出失败"
+                        : "截图失败：MPV 原画帧导出失败（" + reason + "）");
             }
         });
     }

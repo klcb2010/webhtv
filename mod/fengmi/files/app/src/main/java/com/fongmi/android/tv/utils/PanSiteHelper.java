@@ -213,4 +213,20 @@ public final class PanSiteHelper {
         return items;
     }
 
+    /** 站点分类列表重排：命中的排前面，其余保持到达顺序。 */
+    public static java.util.List<Collect> orderPreferredCollects(java.util.List<Collect> source) {
+        java.util.List<Collect> items = new java.util.ArrayList<>();
+        if (source == null) return items;
+        if (!Setting.isSearchPreferActive()) {
+            items.addAll(source);
+            return items;
+        }
+        java.util.List<Collect> preferred = new java.util.ArrayList<>();
+        java.util.List<Collect> rest = new java.util.ArrayList<>();
+        for (Collect item : source) (matchesSearchPreferCollect(item) ? preferred : rest).add(item);
+        items.addAll(preferred);
+        items.addAll(rest);
+        return items;
+    }
+
 }

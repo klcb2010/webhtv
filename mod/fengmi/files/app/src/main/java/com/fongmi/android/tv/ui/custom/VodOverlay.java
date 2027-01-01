@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import androidx.media3.ui.PlayerView;
@@ -21,10 +22,7 @@ import java.util.WeakHashMap;
 /**
  * fengmi: 点播播放页顶部标题区改造（参考鱼壳）。
  * 第一行 title ：中文剧名 + 自带英文名合成一行，match_parent + 无限 marquee 滚动；
- * 第二行 subtitle：改为显示当前视频分辨率（如 "3840 x 1740"），来源优先级：
- *   1) PlaybackActivity.onVideoSizeChanged(VideoSize) 回调 → onVideoSize()
- *   2) PlayerView.getPlayer().getVideoSize()
- *   3) 反射 PlayerManager.getSizeText()
+ * 第二行 subtitle：只显示当前视频分辨率（不再重复英文标题）。
  */
 public final class VodOverlay {
 
@@ -32,13 +30,13 @@ public final class VodOverlay {
     private static volatile int LAST_W = 0;
     private static volatile int LAST_H = 0;
     private static volatile boolean HOOKED = false;
+    private static volatile String sCn = "";
+    private static volatile String sEn = "";
 
     private VodOverlay() {
     }
 
     private static final class State {
-        String cn = "";
-        String english = "";
         String lastTitle = "";
         String lastSize = "";
     }
@@ -53,14 +51,27 @@ public final class VodOverlay {
         }
     }
 
-    /** 来自 renderPlaybackMetadata(MediaMetadata) 的 hook：中文标题 + 英文名合成一行 */
+    /** 来自 renderPlaybackMetadata(MediaMetadata) 的 hook：中文标题 + 英文名合成一行。 */
     public static void onMetadata(TextView title, TextView subtitle, String cn, String en) {
-        if (title == null) return;
-        String t = cn == null ? "" : cn;
-        String e = en == null ? "" : en;
+        sCn = cn == null ? "" : cn;
+        sEn = en == null ? "" : en;
+        String combined = combined();
+        if (title != null) {
+            title.setText(combined);
+            title.setSelected(true);
+        }
+        // 第一行已经滚动了完整标题，第二行只留给分辨率，避免标题重复出现两次。
+        if (subtitle != null) {
+            subtitle.setText("");
+            subtitle.setVisibility(View.GONE);
+        }
+    }
+
+    private static String combined() {
+        String t = sCn == null ? "" : sCn;
+        String e = sEn == null ? "" : sEn;
         if (!TextUtils.isEmpty(e) && !t.contains(e)) t = t + "：" + e;
-        title.setText(t);
-        title.setSelected(true);
+        return t;
     }
 
     public static void attach(Activity activity, TextView title, TextView subtitle) {
@@ -90,31 +101,20 @@ public final class VodOverlay {
                     handler.postDelayed(this, 400);
                     return;
                 }
-                String curTitle = title.getText() == null ? "" : title.getText().toString();
-                if (!curTitle.equals(st.lastTitle)) st.cn = curTitle;
-                String curSub = subtitle.getText() == null ? "" : subtitle.getText().toString();
-                if (!curSub.equals(st.lastSize)) st.english = curSub;
-
-                String combined = st.cn;
-                if (!TextUtils.isEmpty(st.english) && !combined.contains(st.english)) {
-                    combined = combined + "：" + st.english;
-                }
-                if (!combined.equals(st.lastTitle)) {
+                String combined = combined();
+                if (!combined.isEmpty() && !combined.equals(st.lastTitle)) {
                     st.lastTitle = combined;
                     title.setText(combined);
                     title.setSelected(true);
                 }
 
                 String size = sizeText(act);
-                String show = size;
-                if (TextUtils.isEmpty(show)) {
-                    show = "分辨率读取中 w=" + LAST_W + " h=" + LAST_H + " hook=" + (HOOKED ? 1 : 0);
+                String curSub = subtitle.getText() == null ? "" : subtitle.getText().toString();
+                if (!size.equals(st.lastSize) || !size.equals(curSub)) {
+                    st.lastSize = size;
+                    subtitle.setText(size);
                 }
-                if (!show.equals(st.lastSize)) {
-                    st.lastSize = show;
-                    subtitle.setText(show);
-                }
-                int want = View.VISIBLE;
+                int want = TextUtils.isEmpty(size) ? View.GONE : View.VISIBLE;
                 if (subtitle.getVisibility() != want) subtitle.setVisibility(want);
                 handler.postDelayed(this, 400);
             }
