@@ -39,16 +39,8 @@ def patch_dialog() -> None:
     rel = "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSearchDialog.java"
     field_old = "    private int nextPos;\n"
     field_new = """    private int nextPos;
-    // fengmi.subtitle-apply: 进度圈看门狗，超过 20s 没有成功/失败回调就收尾
-    private final Runnable progressWatchdog = () -> {
-        try {
-            if (binding == null || binding.progress.getVisibility() != VISIBLE) return;
-            com.fongmi.android.tv.utils.ModDebugLog.w("SubtitleApply", "progress watchdog fired keyword=" + keyword + " items=" + adapter.getItemCount());
-            showResults(adapter.getItemCount() == 0);
-            com.fongmi.android.tv.utils.Notify.show("字幕加载超时，请重试");
-        } catch (Throwable ignored) {
-        }
-    };
+    // fengmi.subtitle-apply: 进度圈看门狗（首次 showProgress 时惰性创建）
+    private Runnable progressWatchdog;
 """
 
     progress_old = """    private void showProgress() {
@@ -59,7 +51,17 @@ def patch_dialog() -> None:
     progress_new = """    private void showProgress() {
         binding.recycler.setVisibility(GONE);
         binding.progress.setVisibility(VISIBLE);
-        com.fongmi.android.tv.App.post(progressWatchdog, 20000L); // """ + MARK + """
+        // """ + MARK + """: 20s 看门狗，超过还没成功/失败回调就收尾，避免一直转圈
+        if (progressWatchdog == null) progressWatchdog = () -> {
+            try {
+                if (binding == null || binding.progress.getVisibility() != VISIBLE) return;
+                com.fongmi.android.tv.utils.ModDebugLog.w("SubtitleApply", "progress watchdog fired keyword=" + keyword + " items=" + adapter.getItemCount());
+                showResults(adapter.getItemCount() == 0);
+                com.fongmi.android.tv.utils.Notify.show("字幕加载超时，请重试");
+            } catch (Throwable ignored) {
+            }
+        };
+        com.fongmi.android.tv.App.post(progressWatchdog, 20000L);
     }
 """
 
@@ -67,7 +69,7 @@ def patch_dialog() -> None:
         binding.progress.setVisibility(GONE);
 """
     results_new = """    private void showResults(boolean empty) {
-        com.fongmi.android.tv.App.removeCallbacks(progressWatchdog); // """ + MARK + """
+        if (progressWatchdog != null) com.fongmi.android.tv.App.removeCallbacks(progressWatchdog); // """ + MARK + """
         binding.progress.setVisibility(GONE);
 """
 
