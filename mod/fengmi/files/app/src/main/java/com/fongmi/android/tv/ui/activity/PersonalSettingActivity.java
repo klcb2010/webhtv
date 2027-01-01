@@ -251,30 +251,20 @@ public class PersonalSettingActivity extends BaseActivity {
     }
 
     private void showSubtitleFontDialog() {
-        String[] options = {"义启粗楷", "汇片和圆", "方正准圆", "系统默认", "筑紫A圆D"};
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle("字幕字体")
-                .setSingleChoiceItems(options, Setting.getSubtitleFontIndex(), (dialog, which) -> {
-                    Setting.putSubtitleFontIndex(which);
-                    SubtitleSetting.putFont(AndroidFontConfig.getSelectedFont());
-                    RefreshEvent.subtitleStyle();
-                    updateAppearanceRow("字幕字体", Setting.getSubtitleFontLabel());
-                    dialog.dismiss();
-                }).setNegativeButton("取消", null).show();
+        int next = (Setting.getSubtitleFontIndex() + 1) % 5;
+        Setting.putSubtitleFontIndex(next);
+        SubtitleSetting.putFont(AndroidFontConfig.getSelectedFont());
+        RefreshEvent.subtitleStyle();
+        updateAppearanceRow("字幕字体", Setting.getSubtitleFontLabel());
     }
 
     private void showSubtitleColorDialog() {
-        String[] options = {"黄", "白", "青", "绿", "红", "橙", "粉"};
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle("字幕颜色")
-                .setSingleChoiceItems(options, Setting.getSubtitleColorIndex(), (dialog, which) -> {
-                    Setting.putSubtitleColorIndex(which);
-                    SubtitleSetting.putStyleMode(SubtitleSetting.STYLE_CUSTOM);
-                    SubtitleSetting.putTextColor(Setting.getSubtitleColorArgb());
-                    RefreshEvent.subtitleStyle();
-                    updateAppearanceRow("字幕颜色", Setting.getSubtitleColorLabel());
-                    dialog.dismiss();
-                }).setNegativeButton("取消", null).show();
+        int next = (Setting.getSubtitleColorIndex() + 1) % 7;
+        Setting.putSubtitleColorIndex(next);
+        SubtitleSetting.putStyleMode(SubtitleSetting.STYLE_CUSTOM);
+        SubtitleSetting.putTextColor(Setting.getSubtitleColorArgb());
+        RefreshEvent.subtitleStyle();
+        updateAppearanceRow("字幕颜色", Setting.getSubtitleColorLabel());
     }
 
     @Override
@@ -309,16 +299,9 @@ public class PersonalSettingActivity extends BaseActivity {
     }
 
     private void showRecommendSource() {
-        String[] modes = {"关闭", "AI", "豆瓣", "自动（豆瓣优先，AI兜底）"};
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle("个性推荐来源")
-                .setSingleChoiceItems(modes, Setting.getRecommendSource(), (dialog, which) -> {
-                    Setting.putRecommendSource(which);
-                    refreshState();
-                    dialog.dismiss();
-                })
-                .setNegativeButton("取消", null)
-                .show();
+        int next = (Setting.getRecommendSource() + 1) % 4;
+        Setting.putRecommendSource(next);
+        refreshState();
     }
 
     private String getRecommendSourceText() {
@@ -331,16 +314,9 @@ public class PersonalSettingActivity extends BaseActivity {
     }
 
     private void showGlobalHistory() {
-        String[] modes = {"关闭", "自动切换配置", "始终搜索"};
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle("全局历史记录")
-                .setSingleChoiceItems(modes, Setting.getGlobalHistoryMode(), (dialog, which) -> {
-                    Setting.putGlobalHistoryMode(which);
-                    refreshState();
-                    dialog.dismiss();
-                })
-                .setNegativeButton("取消", null)
-                .show();
+        int next = (Setting.getGlobalHistoryMode() + 1) % 3;
+        Setting.putGlobalHistoryMode(next);
+        refreshState();
     }
 
     private String getGlobalHistoryText() {

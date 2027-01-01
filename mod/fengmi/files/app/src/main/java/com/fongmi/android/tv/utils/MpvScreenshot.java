@@ -97,27 +97,39 @@ public final class MpvScreenshot {
             }
             if (!isValid(out)) {
                 // hwdec=mediacodec 的硬解帧做不了 mpv 软件截图（mpv log: Taking screenshot failed）
-                // → 临时切软解（hwdec=no）让解码器重建再截，截完恢复原 hwdec。
+                // → 先切 mediacodec-copy（copy-back，画面观感与硬解一致，不必整段软解），
+                //   仍失败再切 hwdec=no 软解；截完恢复原 hwdec。
                 String hwdec = null;
                 try {
                     hwdec = MpvCommand.getString("hwdec");
                 } catch (Throwable ignored) {
                 }
                 if (hwdec != null && !hwdec.isEmpty() && !"no".equalsIgnoreCase(hwdec)) {
-                    ModDebugLog.i("MpvScreenshot", "retry with hwdec=no (was " + hwdec + ")");
-                    MpvCommand.setString("hwdec", "no");
-                    try {
-                        Thread.sleep(2000L);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
+                    if (hwdec.contains("mediacodec") && !hwdec.startsWith("mediacodec-copy")) {
+                        ModDebugLog.i("MpvScreenshot", "retry with hwdec=mediacodec-copy (was " + hwdec + ")");
+                        MpvCommand.setString("hwdec", "mediacodec-copy");
+                        sleepQuiet(1800L);
+                        if (!isValid(out)) {
+                            rc2 = MpvCommand.enqueue("screenshot-to-file", path, "video");
+                            waitForFile(out, 4000L);
+                        }
+                        if (!isValid(out)) {
+                            rc2 = MpvCommand.enqueue("screenshot-to-file", path);
+                            waitForFile(out, 1500L);
+                        }
                     }
                     if (!isValid(out)) {
-                        rc2 = MpvCommand.enqueue("screenshot-to-file", path, "video");
-                        waitForFile(out, 4000L);
-                    }
-                    if (!isValid(out)) {
-                        rc2 = MpvCommand.enqueue("screenshot-to-file", path);
-                        waitForFile(out, 1500L);
+                        ModDebugLog.i("MpvScreenshot", "retry with hwdec=no (was " + hwdec + ")");
+                        MpvCommand.setString("hwdec", "no");
+                        sleepQuiet(2000L);
+                        if (!isValid(out)) {
+                            rc2 = MpvCommand.enqueue("screenshot-to-file", path, "video");
+                            waitForFile(out, 4000L);
+                        }
+                        if (!isValid(out)) {
+                            rc2 = MpvCommand.enqueue("screenshot-to-file", path);
+                            waitForFile(out, 1500L);
+                        }
                     }
                     MpvCommand.setString("hwdec", hwdec);
                 }
@@ -171,6 +183,14 @@ public final class MpvScreenshot {
         } catch (Throwable ignored) {
         }
         return shot;
+    }
+
+    private static void sleepQuiet(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static boolean isValid(File out) {
