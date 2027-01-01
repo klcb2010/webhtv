@@ -1,22 +1,39 @@
-# WebHTV · 个性化增强版 蜂蜜分支5.8测试中，不影响其他分支
+# WebHTV · 个性化增强版
 
 本项目基于鱼壳进行二次开发，并借鉴墨壳的部分功能设计与实现，持续完善手机端和 TV 端的使用体验。
 
 <p align="center">
 
   <a href="https://github.com/klcb2010/webhtv/tree/main">精简版（main）</a>
-
-
-  
+  &nbsp;|&nbsp;
   <a href="https://github.com/klcb2010/webhtv/tree/MPV">完整版（MPV）</a>
+  &nbsp;|&nbsp;
+  <a href="https://github.com/klcb2010/webhtv/tree/fengmi">蜂蜜移植版（fengmi）</a>
 </p>
 
-> [!IMPORTANT]
-> **分支说明**
-> - **main：精简版**，使用 EXO 播放器方案。
-> - **MPV：完整版**，包含 MPV 播放器及相关功能。
->
-> 两个分支拥有独立的升级逻辑，请根据自己的使用需求选择。
+## 分支说明
+
+| 分支 | 版本定位 | 说明 |
+| --- | --- | --- |
+| [main](https://github.com/klcb2010/webhtv/tree/main) | 精简版 | 使用 EXO 播放器方案，保留精简、日常点播体验。 |
+| [MPV](https://github.com/klcb2010/webhtv/tree/MPV) | 完整版 | 包含 MPV 播放器及相关功能，适合需要 MPV 播放能力的用户。 |
+| [fengmi](https://github.com/klcb2010/webhtv/tree/fengmi) | 蜂蜜移植版 | 基于 FongMi/TV 5.8.9 独立移植和维护，持续将鱼壳的个性化功能适配到蜂蜜体系；拥有独立的构建、版本和升级逻辑，不影响 main 与 MPV。 |
+
+三个分支相互独立，请按设备和使用需求选择。各分支的更新与升级互不混用。
+
+## 最新正式发布
+
+点击版本号进入对应分支的最新 Release 页面，在页面中选择手机端或 TV 端 APK 下载。
+
+| 分支 | 最新版本 | 发布日期 |
+| --- | --- | --- |
+| [main（精简版）](https://github.com/klcb2010/webhtv/tree/main) | [v5.6.0-202612280541](https://github.com/klcb2010/webhtv/releases/tag/v5.6.0-202612280541) | 2026-12-27 |
+| [MPV（完整版）](https://github.com/klcb2010/webhtv/tree/MPV) | [v5.6.0-202612232138-mpv](https://github.com/klcb2010/webhtv/releases/tag/v5.6.0-202612232138-mpv) | 2026-12-23 |
+| [fengmi（蜂蜜移植版）](https://github.com/klcb2010/webhtv/tree/fengmi) | [fengmi-5.8.9-20270101-1017](https://github.com/klcb2010/webhtv/releases/tag/fengmi-5.8.9-20270101-1017) | 2027-01-01 |
+
+> [!NOTE]
+> Release 页面提供对应版本的手机端、TV 端 APK；请根据设备选择合适的安装包。fengmi 分支基于蜂蜜 5.8.9，与 main、MPV 的安装包和升级逻辑独立。
+
 
 > [!WARNING]
 > **WebView 加载注意事项**
