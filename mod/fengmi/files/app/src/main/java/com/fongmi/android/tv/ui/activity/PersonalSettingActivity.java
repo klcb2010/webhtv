@@ -99,7 +99,36 @@ public class PersonalSettingActivity extends BaseActivity {
         addAppearanceRow(personalContent, "家长控制", PersonalSettings.label(Setting.isChildLockEnabled()), v ->
                 ChildLockSetupDialog.show(this, () -> updateAppearanceRow("家长控制", PersonalSettings.label(Setting.isChildLockEnabled()))));
 
+        sortSettingRows(personalContent);
         refreshState();
+    }
+
+
+    /** Keep the page title first, then sort every setting row by its visible name length. */
+    private void sortSettingRows(android.view.ViewGroup content) {
+        if (content == null || content.getChildCount() < 3) return;
+        java.util.List<android.view.View> rows = new java.util.ArrayList<>();
+        for (int i = 1; i < content.getChildCount(); i++) rows.add(content.getChildAt(i));
+        rows.sort((left, right) -> {
+            String a = getSettingRowTitle(left);
+            String b = getSettingRowTitle(right);
+            int byLength = Integer.compare(a.codePointCount(0, a.length()), b.codePointCount(0, b.length()));
+            return byLength != 0 ? byLength : a.compareTo(b);
+        });
+        for (int i = content.getChildCount() - 1; i >= 1; i--) content.removeViewAt(i);
+        for (android.view.View row : rows) content.addView(row);
+    }
+
+    private String getSettingRowTitle(android.view.View row) {
+        if (row instanceof android.widget.TextView) return ((android.widget.TextView) row).getText().toString().trim();
+        if (row instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) row;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                String value = getSettingRowTitle(group.getChildAt(i));
+                if (!value.isEmpty()) return value;
+            }
+        }
+        return "";
     }
 
     private void addSubtitleAppearanceRows() {
