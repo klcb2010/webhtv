@@ -125,15 +125,10 @@ public final class MpvScreenshot {
             if (isValid(out)) {
                 Bitmap shot = decode(out);
                 if (shot != null) {
+                    shot = processColor(shot);
                     ModDebugLog.i("MpvScreenshot", "ok size=" + shot.getWidth() + "x" + shot.getHeight() + " rc=" + rc1 + "/" + rc2);
                     return shot;
                 }
-            }
-            // 兜底：mpv 自带缩略图（软件缩放），分辨率较低但能出图。
-            Bitmap thumb = MpvCommand.grabThumbnail(1080);
-            if (thumb != null) {
-                ModDebugLog.i("MpvScreenshot", "ok thumbnail " + thumb.getWidth() + "x" + thumb.getHeight());
-                return thumb;
             }
             fail("rc=" + rc1 + "/" + rc2 + ",file=" + (out.isFile() ? out.length() : -1));
             try {
@@ -157,6 +152,49 @@ public final class MpvScreenshot {
                 }
             }
         }
+    }
+
+    /**
+     * mpv 软件截图不做 HDR→SDR 色调映射（DV/HDR10 源截出来很暗），按 video-params 判定：
+     * PQ/HLG → tone map 到 SDR；SDR 且 limited range → 展开 16-235。
+     */
+    private static Bitmap processColor(Bitmap shot) {
+        if (shot == null) return null;
+        try {
+            String gamma = MpvCommand.getString("video-params/gamma");
+            String light = MpvCommand.getString("video-params/light");
+            String primaries = MpvCommand.getString("video-params/primaries");
+            String levels = MpvCommand.getString("video-params/colorlevels");
+            String sigPeak = MpvCommand.getString("video-params/sig-peak");
+            ModDebugLog.i("MpvScreenshot", "params gamma=" + gamma + " light=" + light + " primaries=" + primaries
+                    + " levels=" + levels + " sigPeak=" + sigPeak);
+            String g = gamma == null ? "" : gamma.toLowerCase(java.util.Locale.ROOT);
+            String l = light == null ? "" : light.toLowerCase(java.util.Locale.ROOT);
+            if (g.contains("pq") || l.contains("hdr10")) {
+                Bitmap m = ScreenshotToneMap.toSdr(shot, false);
+                if (m != null && m != shot) {
+                    try { shot.recycle(); } catch (Throwable ignored) {}
+                    shot = m;
+                }
+                ModDebugLog.i("MpvScreenshot", "tone-map pq applied");
+            } else if (g.contains("hlg")) {
+                Bitmap m = ScreenshotToneMap.toSdr(shot, true);
+                if (m != null && m != shot) {
+                    try { shot.recycle(); } catch (Throwable ignored) {}
+                    shot = m;
+                }
+                ModDebugLog.i("MpvScreenshot", "tone-map hlg applied");
+            } else if (levels != null && levels.toLowerCase(java.util.Locale.ROOT).contains("limited")) {
+                Bitmap m = ScreenshotToneMap.expandLimited(shot);
+                if (m != null && m != shot) {
+                    try { shot.recycle(); } catch (Throwable ignored) {}
+                    shot = m;
+                }
+                ModDebugLog.i("MpvScreenshot", "limited range expanded");
+            }
+        } catch (Throwable ignored) {
+        }
+        return shot;
     }
 
     private static boolean isValid(File out) {

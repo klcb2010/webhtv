@@ -44,18 +44,10 @@ public final class PlaybackScreenshot {
                 return;
             }
             String reason = MpvScreenshot.lastError();
-            ModDebugLog.w("PlaybackScreenshot", "MPV original-frame export failed: " + reason + " -> surface fallback");
-            main.post(() -> SurfaceFrameGrab.grab(playerView, main, bmp -> {
-                if (bmp != null) {
-                    ModDebugLog.i("PlaybackScreenshot", "surface fallback ok " + bmp.getWidth() + "x" + bmp.getHeight());
-                    saveAsync(activity, bmp, callback, main);
-                } else {
-                    ModDebugLog.w("PlaybackScreenshot", "surface fallback failed");
-                    notifyError(main, callback, reason == null || reason.isEmpty()
-                            ? "截图失败：MPV 原画帧导出失败"
-                            : "截图失败：MPV 原画帧导出失败（" + reason + "）");
-                }
-            }));
+            ModDebugLog.w("PlaybackScreenshot", "MPV original-frame export failed: " + reason);
+            notifyError(main, callback, reason == null || reason.isEmpty()
+                    ? "截图失败：MPV 原画帧导出失败"
+                    : "截图失败：MPV 原画帧导出失败（" + reason + "）");
         });
     }
 
