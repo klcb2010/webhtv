@@ -4,7 +4,7 @@ name: FengMi 5.8.9 Build (fengmi)
 #   Stage A: compile FongMi-compatible Media3 AARs from source (Diaojiangjun/media)
 #   Stage A2: compile the libass AAR (libmedia3ass.so) from FongMi/media@9dae39e9
 #   Stage B: full FongMi/TV 5.8.9 source (pinned 5bf18d6ae8b0) + those 20 AARs
-#   Stage C: apply mod/fengmi (rebrand -> com.fongmi.android.test / 蜂蜜测试,
+#   Stage C: apply mod/fengmi (rebrand -> com.fongmi.android.plus / 影视plus,
 #            WebDAV sync entry, runtime-module signer skip, MPV per-engine audio/video decoder preferences, preload fallback recursion fix)
 #   Stage D: 4 release APKs (leanback/mobile x arm64-v8a/armeabi-v7a)
 #   Preload thread range follows fish-shell: 1-10; ahead window uses the fish-shell forward limit.
@@ -302,20 +302,16 @@ jobs:
           STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
           set -euo pipefail
+          : "${KEYSTORE_B64:?Missing repository secret RELEASE_KEYSTORE_BASE64}"
+          : "${KEY_ALIAS:?Missing repository secret RELEASE_KEY_ALIAS}"
+          : "${STORE_PASS:?Missing repository secret RELEASE_STORE_PASSWORD}"
           mkdir -p app/signing
-          if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${STORE_PASS:-}" ]; then
-            printf '%s' "$KEYSTORE_B64" | base64 -d > app/signing/release.jks
-            printf 'storeFile=%s\nkeyAlias=%s\nstorePassword=%s\n' \
-              "$GITHUB_WORKSPACE/app/signing/release.jks" "$KEY_ALIAS" "$STORE_PASS" > local.properties
-            echo "using repository release keystore"
-          else
-            keytool -genkeypair -keystore app/signing/release.jks -alias fengmi \
-              -storepass fengmi123 -keypass fengmi123 -dname "CN=fengmi" \
-              -keyalg RSA -keysize 2048 -validity 10000
-            printf 'storeFile=%s\nkeyAlias=fengmi\nstorePassword=fengmi123\n' \
-              "$GITHUB_WORKSPACE/app/signing/release.jks" > local.properties
-            echo "using generated throwaway keystore"
-          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > app/signing/release.jks
+          test -s app/signing/release.jks
+          keytool -list -keystore app/signing/release.jks -storepass "$STORE_PASS" -alias "$KEY_ALIAS" >/dev/null
+          printf 'storeFile=%s\\nkeyAlias=%s\\nstorePassword=%s\\n' \\
+            "$GITHUB_WORKSPACE/app/signing/release.jks" "$KEY_ALIAS" "$STORE_PASS" > local.properties
+          echo "using validated repository release keystore"
 
       - name: Apply fengmi mod
         shell: bash
@@ -472,7 +468,7 @@ jobs:
               "published_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
               "draft": False,
               "prerelease": False,
-              "body": "FengMi 5.8.9 update",
+              "body": "影视plus ${tag}",
               "assets": assets,
           }]
           Path("dist/fengmi-update.json").write_text(
@@ -482,6 +478,6 @@ jobs:
           print("Prepared Fengmi update manifest with", len(assets), "APK assets")
           PY
           gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt dist/fengmi-runtime-catalog.json dist/fengmi-update.json \
-            --title "蜂蜜测试 ${TAG}" \
-            --notes "FongMi/TV 5.8.9 (5bf18d6ae8b0) + fengmi mod：包名 com.fongmi.android.test / 应用名 蜂蜜测试 / WebDAV 同步 / runtime 模块签名跳过 / libass（libmedia3ass.so）由 FongMi/media@9dae39e9 源码编译；Media3 AAR 由 Diaojiangjun/media 源码编译；Python Runtime 1.1.6-fengmi1 兼容鱼壳旧式 Spider 脚本。" \
+            --title "影视plus ${TAG}" \
+            --notes "影视plus：FongMi/TV 5.8.9 (5bf18d6ae8b0) + fengmi mod；包名 com.fongmi.android.plus；应用名 影视plus；使用仓库固定 Release 签名。包含 WebDAV 同步、libass（libmedia3ass.so）、Media3 AAR 及 Python Runtime 1.1.6-fengmi1。" \
             --latest
