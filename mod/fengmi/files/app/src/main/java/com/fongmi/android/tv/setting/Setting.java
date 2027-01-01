@@ -567,9 +567,13 @@ public class Setting {
         }
     }
 
-    // EXO 楷体系字幕倍率：只对义启粗楷生效，默认 1.20x。
-    private static final float[] KAITI_SCALES = {1.00f, 1.15f, 1.20f, 1.30f};
-    private static final String[] KAITI_SCALE_LABELS = {"1.00x", "1.15x", "1.20x", "1.30x"};
+    // EXO 字体放大：对全部字幕字体生效（不再限于义启粗楷），默认 1.20x。
+    private static final float[] KAITI_SCALES = {1.00f, 1.15f, 1.20f, 1.30f, 1.40f, 1.50f, 1.60f};
+    private static final String[] KAITI_SCALE_LABELS = {"1.00x", "1.15x", "1.20x", "1.30x", "1.40x", "1.50x", "1.60x"};
+
+    public static int getKaiTiScaleCount() {
+        return KAITI_SCALES.length;
+    }
 
     public static int getKaiTiScaleIndex() {
         int value = Prefers.getInt("subtitle_kaiti_scale_index", 2);
@@ -594,7 +598,7 @@ public class Setting {
     }
 
     public static float getEffectiveSubtitleFontScale() {
-        return isKaiTiLikeSubtitleFont() ? getKaiTiScaleFactor() : 1.0f;
+        return getKaiTiScaleFactor();
     }
 
     /** 当前视频文件大小显示开关，默认开启。 */

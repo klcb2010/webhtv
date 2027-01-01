@@ -74,6 +74,7 @@ public final class XunleiSubtitleSearchDialog {
                         Toast.makeText(activity, "没有找到迅雷字幕", Toast.LENGTH_SHORT).show();
                         return;
                     }
+                    com.fongmi.android.tv.utils.ModDebugLog.i("XunleiSub", "search q=" + query + " items=" + items.size());
                     showItems(activity, player, items);
                 });
             } catch (Exception e) {
@@ -164,7 +165,10 @@ public final class XunleiSubtitleSearchDialog {
                 activity.runOnUiThread(() -> {
                     if (activity.isFinishing() || player == null || player.isEmpty()) return;
                     String format = TrackUtil.getSubtitleMimeType(subtitle.getName());
-                    player.setSub(Sub.from(item.name, subtitle.getAbsolutePath(), item.language, format));
+                    Sub sub = Sub.from(item.name, subtitle.getAbsolutePath(), item.language, format);
+                    com.fongmi.android.tv.utils.ModDebugLog.i("XunleiSub", "downloaded name=" + sub.getName()
+                            + " size=" + subtitle.length() + " fmt=" + format + " lang=" + sub.getLang());
+                    com.fongmi.android.tv.player.subtitle.ExternalSubtitleApplier.apply(player, sub, "xunlei");
                     Toast.makeText(activity, "已加载迅雷字幕：" + item.name, Toast.LENGTH_SHORT).show();
                 });
             } catch (Exception e) {

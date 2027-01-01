@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fengmi: 个性设置里的「MPV截图亮度」「MPV截图对比度」（+5..+55 递增），应用到保存的截图上。"""
+"""Fengmi: 个性设置里的「MPV截图亮度值」「MPV截图对比度」（+5..+55 递增），应用到保存的截图上。"""
 from pathlib import Path
 import sys
 
@@ -24,17 +24,19 @@ import android.graphics.Paint;
 
 import com.github.catvod.utils.Prefers;
 
-/** MPV 截图亮度 / 对比度调节：+5..+55 递增，默认 +5。 */
+/** MPV 截图亮度 / 对比度调节：+5..+55 递增，亮度默认 +55、对比度默认 +30。 */
+// fengmi.screenshot-brightness v2
 public final class ScreenshotBrightness {
     private static final int[] LEVELS = {5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55};
-    private static final int DEFAULT = 5;
+    private static final int DEFAULT_BRIGHTNESS = 55;
+    private static final int DEFAULT_CONTRAST = 30;
 
     private ScreenshotBrightness() {}
 
     public static int getBrightness() {
-        int value = Prefers.getInt("mpv_screenshot_brightness", DEFAULT);
+        int value = Prefers.getInt("mpv_screenshot_brightness", DEFAULT_BRIGHTNESS);
         for (int level : LEVELS) if (level == value) return value;
-        return DEFAULT;
+        return DEFAULT_BRIGHTNESS;
     }
 
     public static void cycleBrightness() {
@@ -46,9 +48,9 @@ public final class ScreenshotBrightness {
     }
 
     public static int getContrast() {
-        int value = Prefers.getInt("mpv_screenshot_contrast", DEFAULT);
+        int value = Prefers.getInt("mpv_screenshot_contrast", DEFAULT_CONTRAST);
         for (int level : LEVELS) if (level == value) return value;
-        return DEFAULT;
+        return DEFAULT_CONTRAST;
     }
 
     public static void cycleContrast() {
@@ -131,9 +133,12 @@ def row(row_id: str, label: str, text_id: str, tv: bool) -> str:
 def patch_layout(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     if MARK in text:
+        updated = text.replace('android:text="MPV截图亮度"', 'android:text="MPV截图亮度值"')
+        if updated != text:
+            path.write_text(updated, encoding="utf-8")
         return
     tv = "leanback" in str(path)
-    block = row("mpvScreenshotBrightness", "MPV截图亮度", "mpvScreenshotBrightnessText", tv)
+    block = row("mpvScreenshotBrightness", "MPV截图亮度值", "mpvScreenshotBrightnessText", tv)
     block += row("mpvScreenshotContrast", "MPV截图对比度", "mpvScreenshotContrastText", tv)
     close = "    </androidx.appcompat.widget.LinearLayoutCompat>\n\n</androidx.core.widget.NestedScrollView>"
     if text.count(close) != 1:
@@ -202,7 +207,7 @@ def patch_screenshot() -> None:
 
 def main() -> None:
     HELPER.parent.mkdir(parents=True, exist_ok=True)
-    if not HELPER.exists() or "mpv_screenshot_contrast" not in HELPER.read_text(encoding="utf-8"):
+    if not HELPER.exists() or "mpv_screenshot_contrast" not in HELPER.read_text(encoding="utf-8") or "fengmi.screenshot-brightness v2" not in HELPER.read_text(encoding="utf-8"):
         HELPER.write_text(HELPER_SOURCE, encoding="utf-8")
     for path in LAYOUTS:
         if not path.is_file():

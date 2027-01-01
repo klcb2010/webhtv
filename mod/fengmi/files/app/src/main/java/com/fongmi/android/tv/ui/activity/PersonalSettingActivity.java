@@ -109,14 +109,24 @@ public class PersonalSettingActivity extends BaseActivity {
         if (content == null || content.getChildCount() < 3) return;
         java.util.List<android.view.View> rows = new java.util.ArrayList<>();
         for (int i = 1; i < content.getChildCount(); i++) rows.add(content.getChildAt(i));
-        rows.sort((left, right) -> {
-            String a = getSettingRowTitle(left);
-            String b = getSettingRowTitle(right);
-            int byLength = Integer.compare(a.codePointCount(0, a.length()), b.codePointCount(0, b.length()));
-            return byLength != 0 ? byLength : a.compareTo(b);
-        });
+        rows.sort((left, right) -> compareSettingRows(getSettingRowTitle(left), getSettingRowTitle(right)));
         for (int i = content.getChildCount() - 1; i >= 1; i--) content.removeViewAt(i);
         for (android.view.View row : rows) content.addView(row);
+    }
+
+    /** 菜单名长度（码点数）升序；等长时按固定顺序（MPV截图亮度值 必须在 MPV截图对比度 上方），再按字典序。 */
+    private static int compareSettingRows(String a, String b) {
+        int byLength = Integer.compare(a.codePointCount(0, a.length()), b.codePointCount(0, b.length()));
+        if (byLength != 0) return byLength;
+        int rank = Integer.compare(mpvScreenshotRank(a), mpvScreenshotRank(b));
+        if (rank != 0) return rank;
+        return a.compareTo(b);
+    }
+
+    private static int mpvScreenshotRank(String title) {
+        if ("MPV截图亮度值".equals(title)) return 0;
+        if ("MPV截图对比度".equals(title)) return 1;
+        return 2;
     }
 
     private String getSettingRowTitle(android.view.View row) {
@@ -136,7 +146,7 @@ public class PersonalSettingActivity extends BaseActivity {
         android.view.ViewGroup content = (android.view.ViewGroup) root.getChildAt(0);
         addAppearanceRow(content, "字幕字体", Setting.getSubtitleFontLabel(), v -> showSubtitleFontDialog());
         addAppearanceRow(content, "字幕颜色", Setting.getSubtitleColorLabel(), v -> showSubtitleColorDialog());
-        addAppearanceRow(content, "EXO楷体倍率", Setting.getKaiTiScaleLabel(), v -> cycleKaiTiScale());
+        addAppearanceRow(content, "EXO字体放大", Setting.getKaiTiScaleLabel(), v -> cycleKaiTiScale());
     }
 
 
@@ -233,7 +243,7 @@ public class PersonalSettingActivity extends BaseActivity {
         switch (title) {
             case "字幕字体": return Setting.getSubtitleFontLabel();
             case "字幕颜色": return Setting.getSubtitleColorLabel();
-            case "EXO楷体倍率": return Setting.getKaiTiScaleLabel();
+            case "EXO字体放大": return Setting.getKaiTiScaleLabel();
             case "退出清理缓存": return exitClearCacheLabel();
             case "搜索线程": return String.valueOf(Setting.getSearchThread());
             case "显示当前视频大小": return PersonalSettings.label(Setting.isShowVideoSize());
@@ -245,9 +255,10 @@ public class PersonalSettingActivity extends BaseActivity {
     }
 
     private void cycleKaiTiScale() {
-        int next = (Setting.getKaiTiScaleIndex() + 1) % 4;
+        int count = Math.max(1, Setting.getKaiTiScaleCount());
+        int next = (Setting.getKaiTiScaleIndex() + 1) % count;
         Setting.putKaiTiScaleIndex(next);
-        updateAppearanceRow("EXO楷体倍率", Setting.getKaiTiScaleLabel());
+        updateAppearanceRow("EXO字体放大", Setting.getKaiTiScaleLabel());
     }
 
     private void showSubtitleFontDialog() {
@@ -296,6 +307,9 @@ public class PersonalSettingActivity extends BaseActivity {
         updateAppearanceRow("MPV截图", PersonalSettings.label(Setting.isMpvScreenshotEnabled()));
         updateAppearanceRow("自动备份", PersonalSettings.label(Setting.isAutoBackup()));
         updateAppearanceRow("家长控制", PersonalSettings.label(Setting.isChildLockEnabled()));
+        updateAppearanceRow("字幕字体", Setting.getSubtitleFontLabel());
+        updateAppearanceRow("字幕颜色", Setting.getSubtitleColorLabel());
+        updateAppearanceRow("EXO字体放大", Setting.getKaiTiScaleLabel());
     }
 
     private void showRecommendSource() {
