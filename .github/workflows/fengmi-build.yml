@@ -70,18 +70,19 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("buildSrc/build.gradle")
           s = p.read_text(encoding="utf-8")
-          old = "repositories {\\n    mavenCentral()\\n}"
-          new = """repositories {
-              // Maven Central may return HTTP 403 on GitHub-hosted runners.
+          pattern = r"repositories\\s*\\{\\s*mavenCentral\\(\\)\\s*\\}"
+          replacement = """repositories {
               maven { url = uri("https://maven.aliyun.com/repository/central") }
               mavenCentral()
           }"""
-          if old in s:
-              p.write_text(s.replace(old, new, 1), encoding="utf-8")
-          elif "maven.aliyun.com/repository/central" not in s:
-              raise SystemExit("buildSrc repositories block did not match")
+          updated, count = re.subn(pattern, replacement, s, count=1)
+          if count == 0 and "maven.aliyun.com/repository/central" not in s:
+              raise SystemExit("Could not locate buildSrc Maven Central repository block")
+          if count:
+              p.write_text(updated, encoding="utf-8")
           print("buildSrc Maven Central mirror configured")
           PY
 
