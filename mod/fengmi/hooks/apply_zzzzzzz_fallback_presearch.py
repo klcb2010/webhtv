@@ -96,10 +96,10 @@ def main() -> None:
     )
     patch(
         policy,
-        "    private void fallbackToNextLineOrSource() {\n"
-        "        if (!host.isSiteChangeable()) return;\n",
-        "    private void fallbackToNextLineOrSource() {\n"
-        "        if (!host.isSiteChangeable()) return; // " + MARK + ": respect current site permission\n"
+        "    private void fallbackToNextLineOrSource(boolean allowPush) {\n"
+        "        if (!host.isSiteChangeable() && !allowPush) return; // " + MARK + ": respect current site permission\n",
+        "    private void fallbackToNextLineOrSource(boolean allowPush) {\n"
+        "        if (!host.isSiteChangeable() && !allowPush) return; // " + MARK + ": respect current site permission\n"
         "        if (state.isAutoFallback() && state.hasSources()) {\n"
         "            nextSource();\n"
         "            return;\n"
