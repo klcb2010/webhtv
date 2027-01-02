@@ -282,6 +282,20 @@ def patch_module_view_model() -> None:
     ])
 
 
+# ---------------------------------------------------------------- model/VideoViewModel.java
+def patch_video_view_model() -> None:
+    rel = f"{J}/model/VideoViewModel.java"
+    patch(rel, [
+        (
+            "    private Result handleError(Throwable error) {\n        error.printStackTrace();\n",
+            "    private Result handleError(Throwable error) {\n"
+            "        error.printStackTrace();\n"
+            "        // fengmi.newpipe: 站点/解析异常写入调试日志（界面只显示通用文案）\n"
+            "        com.fongmi.android.tv.utils.ModDebugLog.w(\"Site\", \"error \" + error + \" | \" + android.util.Log.getStackTraceString(error));\n",
+        ),
+    ])
+
+
 # ---------------------------------------------------------------- utils/RuntimeInstaller.java
 def patch_runtime_installer() -> None:
     rel = f"{J}/utils/RuntimeInstaller.java"
@@ -505,6 +519,7 @@ def main() -> None:
     patch_runtime_receiver()
     patch_module_ui()
     patch_module_dialog()
+    patch_video_view_model()
     patch_resources()
     patch_build()
     print("[newpipe] done")
