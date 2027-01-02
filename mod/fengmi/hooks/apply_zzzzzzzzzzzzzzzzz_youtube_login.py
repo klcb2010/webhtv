@@ -9,12 +9,24 @@ ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 MARK = "fengmi.youtube-login"
 INIT = "        mBinding.youtubeLoginText.setText(com.fongmi.android.tv.player.extractor.YouTubeLogin.loggedIn() ? \"已登录\" : \"未登录\");\n"
 EVENT = "        mBinding.youtubeLogin.setOnClickListener(this::onYoutubeLogin);\n"
-METHOD = """    // fengmi.youtube-login
+METHOD = r"""    // fengmi.youtube-login
     private void onYoutubeLogin(View view) {
         try {
-            com.fongmi.android.tv.ui.activity.WebActivity.openWeb("{\\"url\\":\\"https://www.youtube.com\\"}");
+            com.fongmi.android.tv.player.extractor.YouTubeLogin.watchLogin();
+            com.fongmi.android.tv.ui.activity.WebActivity.openWeb("{\"url\":\"https://www.youtube.com\"}");
         } catch (Throwable ignored) {
         }
+    }
+
+"""
+
+RESUME_LINE = "        if (mBinding != null) mBinding.youtubeLoginText.setText(com.fongmi.android.tv.player.extractor.YouTubeLogin.loggedIn() ? \"已登录\" : \"未登录\");\n"
+
+MOBILE_RESUME = """    // fengmi.youtube-login
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (mBinding != null) mBinding.youtubeLoginText.setText(com.fongmi.android.tv.player.extractor.YouTubeLogin.loggedIn() ? "已登录" : "未登录");
     }
 
 """
@@ -122,6 +134,14 @@ def patch_java(rel: str) -> None:
     if text.count(method_anchor) != 1:
         raise SystemExit(f"[youtube-login] {rel}: method anchor count {text.count(method_anchor)}")
     text = text.replace(method_anchor, METHOD + method_anchor, 1)
+    if "SettingPlayerActivity.java" in rel:
+        resume_anchor = "        super.onResume();\n"
+        if text.count(resume_anchor) != 1:
+            raise SystemExit(f"[youtube-login] {rel}: resume anchor count {text.count(resume_anchor)}")
+        text = text.replace(resume_anchor, resume_anchor + RESUME_LINE, 1)
+    else:
+        if "public void onResume()" not in text:
+            text = text.replace(method_anchor, MOBILE_RESUME + method_anchor, 1)
     path.write_text(text, encoding="utf-8")
     print(f"[youtube-login] java patched {rel}")
 

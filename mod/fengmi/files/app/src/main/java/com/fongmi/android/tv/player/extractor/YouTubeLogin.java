@@ -1,6 +1,10 @@
 package com.fongmi.android.tv.player.extractor;
 
+import android.app.Activity;
+import android.content.Intent;
 import android.webkit.CookieManager;
+
+import com.fongmi.android.tv.App;
 
 /**
  * fengmi: YouTube 壳子登录（App 内 WebView 登录后共享 CookieManager）。
@@ -12,6 +16,8 @@ import android.webkit.CookieManager;
 public final class YouTubeLogin {
 
     private static final String HOME = "https://www.youtube.com";
+    private static final int MAX_TICKS = 240;
+    private static volatile boolean watching;
 
     private YouTubeLogin() {
     }
@@ -31,5 +37,43 @@ public final class YouTubeLogin {
     public static boolean loggedIn() {
         String value = cookie();
         return value.contains("SAPISID=") || value.contains("__Secure-3PSID=");
+    }
+
+    /** 登录页打开后轮询：检测到账号 Cookie 就自动回到首页（省得手动返回/重启）。 */
+    public static void watchLogin() {
+        if (watching) return;
+        watching = true;
+        tick(0);
+    }
+
+    private static void tick(int count) {
+        App.post(() -> {
+            try {
+                if (loggedIn()) {
+                    watching = false;
+                    backHome();
+                    return;
+                }
+                if (count >= MAX_TICKS) {
+                    watching = false;
+                    return;
+                }
+                App.post(() -> tick(count + 1), 1500L);
+            } catch (Throwable t) {
+                watching = false;
+            }
+        });
+    }
+
+    private static void backHome() {
+        try {
+            Activity top = App.activity();
+            if (top == null) return;
+            Intent intent = new Intent(top, com.fongmi.android.tv.ui.activity.HomeActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            top.startActivity(intent);
+            if (!(top instanceof com.fongmi.android.tv.ui.activity.HomeActivity)) top.finish();
+        } catch (Throwable ignored) {
+        }
     }
 }
