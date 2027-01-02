@@ -64,6 +64,27 @@ jobs:
           echo "FongMi/TV source: ${TV_SHA}"
           grep -E "versionCode|versionName|applicationId" app/build.gradle | head -5
 
+      - name: Add Maven Central mirror for buildSrc
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("buildSrc/build.gradle")
+          s = p.read_text(encoding="utf-8")
+          old = "repositories {\\n    mavenCentral()\\n}"
+          new = """repositories {
+              // Maven Central may return HTTP 403 on GitHub-hosted runners.
+              maven { url = uri("https://maven.aliyun.com/repository/central") }
+              mavenCentral()
+          }"""
+          if old in s:
+              p.write_text(s.replace(old, new, 1), encoding="utf-8")
+          elif "maven.aliyun.com/repository/central" not in s:
+              raise SystemExit("buildSrc repositories block did not match")
+          print("buildSrc Maven Central mirror configured")
+          PY
+
       - name: Cache Media3 AARs
         id: media-cache
         uses: actions/cache@v4
