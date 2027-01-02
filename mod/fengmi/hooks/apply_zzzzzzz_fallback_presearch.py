@@ -75,6 +75,16 @@ def main() -> None:
     )
     patch(
         policy,
+        "    void playbackError() {\n"
+        "        if (!host.isSiteChangeable()) return;\n",
+        "    void playbackError() { playbackError(false); }\n\n"
+        "    void playbackError(boolean allowPush) { // " + MARK + "\n"
+        "        if (!host.isSiteChangeable() && !allowPush) return;\n",
+        "policy playbackError site exception",
+        "void playbackError(boolean allowPush)",
+    )
+    patch(
+        policy,
         "    private void fallbackToNextLineOrSource() {\n"
         "        if (!host.isSiteChangeable()) return;\n",
         "    private void fallbackToNextLineOrSource() {\n"
@@ -97,6 +107,11 @@ def main() -> None:
         "    public void preSearchFallback() { // " + MARK + "\n"
         "        if (!host.isSiteChangeable()) return;\n"
         "        fallbackPolicy.preSearch(host.getVodName());\n"
+        "    }\n\n"
+        "    /** 仅缓冲超时允许无站点的 push 分享链接尝试跨站搜索。 */\n"
+        "    public void playbackTimeout(String msg) { // " + MARK + "\n"
+        "        playbackError(msg);\n"
+        "        if (SiteApi.PUSH.equals(host.getVodKey())) fallbackPolicy.playbackError(true);\n"
         "    }\n",
         "controller preSearchFallback",
     )
@@ -107,7 +122,8 @@ def main() -> None:
             "            mVod.playbackError(\"缓冲超时，自动切换播放源\");\n"
             "        }, delayMs);\n"
             "    }\n",
-            "            mVod.playbackError(\"缓冲超时，自动切换播放源\");\n"
+            "            if (delayMs >= 30000L) mVod.playbackTimeout(\"缓冲超时，自动切换播放源\");\n"
+            "            else mVod.playbackError(\"缓冲超时，自动切换播放源\");\n"
             "        }, delayMs);\n"
             "        if (com.fongmi.android.tv.setting.PlayerSetting.isAutoChange() && delayMs >= 6000L) { // " + MARK + "\n"
             "            com.fongmi.android.tv.App.post(() -> {\n"
