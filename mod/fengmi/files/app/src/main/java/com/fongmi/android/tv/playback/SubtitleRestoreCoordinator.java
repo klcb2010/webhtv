@@ -6,6 +6,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
+import com.fongmi.android.tv.utils.ModDebugLog;
 import com.github.catvod.utils.Prefers;
 
 import java.io.File;
@@ -16,6 +17,7 @@ import java.security.MessageDigest;
 /** Remembers a manually selected external subtitle for the same episode. */
 public final class SubtitleRestoreCoordinator {
 
+    private static final String TAG = "SubRestore";
     private static final String PREFIX = "fengmi_external_sub_";
 
     private SubtitleRestoreCoordinator() {
@@ -29,24 +31,43 @@ public final class SubtitleRestoreCoordinator {
                     durable.getName(), durable.getUrl(), durable.getLang(),
                     durable.getFormat(), history.getEpisodeUrl());
             Prefers.put(key(history.getKey()), App.gson().toJson(source));
-        } catch (Throwable ignored) {
+            ModDebugLog.i(TAG, "remember name=" + durable.getName() + " lang=" + durable.getLang()
+                    + " fmt=" + durable.getFormat() + " url=" + durable.getUrl());
+        } catch (Throwable e) {
+            ModDebugLog.w(TAG, "remember failed: " + e);
         }
     }
 
-    public static void restore(History history, Result result) {
-        if (history == null || result == null) return;
+    /**
+     * fengmi: 把上次为这一集选过的外挂字幕加回 result（必须在 startPlayer 之前调用），
+     * 并给它打 DEFAULT 标记，保证进入播放就选中它。返回恢复出来的 Sub，没有则 null。
+     */
+    public static Sub restore(History history, Result result) {
+        if (history == null || result == null) return null;
         try {
             String json = Prefers.getString(key(history.getKey()));
-            if (TextUtils.isEmpty(json)) return;
+            if (TextUtils.isEmpty(json)) return null;
             SubtitleSource source = App.gson().fromJson(json, SubtitleSource.class);
-            if (source == null || TextUtils.isEmpty(source.url)) return;
+            if (source == null || TextUtils.isEmpty(source.url)) return null;
             String savedEpisode = source.episodeUrl == null ? "" : source.episodeUrl;
             String currentEpisode = history.getEpisodeUrl();
             if (!savedEpisode.isEmpty() && !currentEpisode.isEmpty()
-                    && !savedEpisode.equals(currentEpisode)) return;
-            if (!source.url.contains("://") && !new File(source.url).isFile()) return;
-            result.addSub(Sub.from(source.name, source.url, source.lang, source.format));
-        } catch (Throwable ignored) {
+                    && !savedEpisode.equals(currentEpisode)) {
+                ModDebugLog.i(TAG, "restore skip: episode changed");
+                return null;
+            }
+            if (!source.url.contains("://") && !new File(source.url).isFile()) {
+                ModDebugLog.w(TAG, "restore skip: file missing " + source.url);
+                return null;
+            }
+            Sub sub = Sub.from(source.name, source.url, source.lang, source.format);
+            sub.setFlag(androidx.media3.common.C.SELECTION_FLAG_DEFAULT);
+            result.addSub(sub);
+            ModDebugLog.i(TAG, "restore hit name=" + source.name + " url=" + source.url);
+            return sub;
+        } catch (Throwable e) {
+            ModDebugLog.w(TAG, "restore failed: " + e);
+            return null;
         }
     }
 

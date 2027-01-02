@@ -28,6 +28,7 @@ public final class ExternalSubtitleApplier {
 
     private static final String TAG = "ExtSub";
     private static final long[] DELAYS = {500L, 1500L, 3000L, 6000L, 10000L, 15000L};
+    private static final long[] RESTORE_DELAYS = {600L, 1500L, 3000L, 6000L};
 
     private ExternalSubtitleApplier() {
     }
@@ -42,7 +43,17 @@ public final class ExternalSubtitleApplier {
             ModDebugLog.w(TAG, "setSub failed src=" + source + " err=" + e);
             return;
         }
-        for (long delay : DELAYS) {
+        selectLater(player, sub, source);
+    }
+
+    /**
+     * fengmi: 只在若干延时点扫描文本轨并选中指定外挂字幕（不再调用 setSub / 不重载播放）。
+     * 用于「上次播放选过的外挂字幕」在重新进入播放时自动恢复选中。
+     */
+    public static void selectLater(PlayerManager player, Sub sub, String source) {
+        if (player == null || sub == null || sub.isEmpty()) return;
+        ModDebugLog.i(TAG, "selectLater src=" + source + " name=" + sub.getName() + " url=" + sub.getUrl());
+        for (long delay : RESTORE_DELAYS) {
             final long at = delay;
             App.post(() -> select(player, sub, source, at), delay);
         }

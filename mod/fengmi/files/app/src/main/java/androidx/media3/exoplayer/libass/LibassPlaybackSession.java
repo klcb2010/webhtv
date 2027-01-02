@@ -113,9 +113,14 @@ public final class LibassPlaybackSession implements AutoCloseable {
     checkOpenAndAvailable();
     LibassMediaState state = getOrCreate(mediaItem);
     applyRenderOptions(state);
-    SubtitleParser.Factory subtitleParserFactory = new LibassSubtitleParserFactory(state);
+    // fengmi.exo-cues: EXO 下所有文本字幕（含 ASS/SSA）统一走 Media3 自带解析产出 cues，
+    // 由 LibassPlayerViewController 的自绘 TextView 叠加层按个性设置渲染（与 webhtv EXO 分支一致：
+    // 关掉原生 ASS 会话，交给 SubtitleView/自绘层）。libass 会话在此链路不再接管 ASS 轨，
+    // 因为原 libass 管线在 EXO 下收不到帧输出，表现就是「EXO 下 ASS 字幕不显示」。
+    SubtitleParser.Factory subtitleParserFactory =
+        androidx.media3.extractor.text.DefaultSubtitleParserFactory.createForExtraction();
     return new MediaComponents(
-        new LibassExtractorsFactory(extractorsFactory, state, subtitleParserFactory),
+        extractorsFactory.setSubtitleParserFactory(subtitleParserFactory),
         subtitleParserFactory);
   }
 
