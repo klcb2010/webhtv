@@ -78,6 +78,28 @@ def patch_activity(flavor: str, path: Path) -> None:
         if text.count(listener_anchor) != 1:
             raise SystemExit(f"[fengmi] screenshot visibility anchor mismatch: {flavor}")
         text = text.replace(listener_anchor, "        " + visible + " // " + MARK + "\n" + listener_anchor, 1)
+    playback_mode = """    private void setPlaybackMode() {
+        if (isWebPlaybackActive()) return;
+        PlaybackAction.setPlaybackMode(player(), mBinding.control.action.player);
+    }
+"""
+    refreshed_mode = """    private void setPlaybackMode() {
+        updateFengmiScreenshotVisibility();
+        if (isWebPlaybackActive()) return;
+        PlaybackAction.setPlaybackMode(player(), mBinding.control.action.player);
+    }
+
+    private void updateFengmiScreenshotVisibility() {
+        boolean visible = !isWebPlaybackActive()
+                && com.fongmi.android.tv.setting.PlayerSetting.isMpv()
+                && com.fongmi.android.tv.setting.Setting.isMpvScreenshotEnabled();
+        mBinding.control.action.screenshot.setVisibility(visible ? android.view.View.VISIBLE : android.view.View.GONE);
+    }
+"""
+    if "updateFengmiScreenshotVisibility()" not in text:
+        if text.count(playback_mode) != 1:
+            raise SystemExit(f"[fengmi] playback mode refresh anchor mismatch: {flavor}")
+        text = text.replace(playback_mode, refreshed_mode, 1)
     path.write_text(text, encoding="utf-8")
     print(f"[fengmi] screenshot activity patched: {flavor}")
 
