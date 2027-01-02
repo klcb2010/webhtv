@@ -28,7 +28,8 @@ NEW = """    private CharSequence getTitle() {
         CharSequence keyword = "";
         try {
             keyword = com.fongmi.android.tv.playback.SubtitleKeywordResolver.resolve(metadata);
-            com.fongmi.android.tv.utils.ModDebugLog.i("SubPrefill", "title=" + (metadata == null ? "" : metadata.title)
+            com.fongmi.android.tv.utils.ModDebugLog.i("SubPrefill", "ver=" + com.fongmi.android.tv.BuildConfig.VERSION_NAME
+                    + " title=" + (metadata == null ? "" : metadata.title)
                     + " artist=" + (metadata == null ? "" : metadata.artist) + " -> " + keyword);
         } catch (Throwable ignored) {
         }
