@@ -511,14 +511,14 @@ public enum RuntimeModule {
     }
 
     private List<Payload> readPayloads(JSONObject json, String abi) throws IOException, JSONException {
-        var files = new ArrayList<Payload>();
-        Payload primary = new Payload(json.getString(this == BDJ ? "archive" : "library"), json.getString("sha256"), json.getLong("size"));
         JSONArray entries = json.optJSONArray("files");
         if (entries == null) throw new IOException("Runtime payload list is missing");
         if (this == NEWPIPE) {
             if (entries.length() != 0 || json.has("library") || json.has("archive") || json.has("sha256") || json.has("size")) throw new IOException("Invalid NewPipe payload metadata");
             return List.of();
         }
+        var files = new ArrayList<Payload>();
+        Payload primary = new Payload(json.getString(this == BDJ ? "archive" : "library"), json.getString("sha256"), json.getLong("size"));
         for (int i = 0; i < entries.length(); i++) {
             JSONObject item = entries.getJSONObject(i);
             files.add(new Payload(item.getString("path"), item.getString("sha256"), item.getLong("size")));
@@ -747,6 +747,7 @@ public enum RuntimeModule {
         try {
             getMetadata();
         } catch (IOException e) {
+            android.util.Log.w("RuntimeModule", title + " metadata invalid", e);
             throw new IllegalStateException("Invalid " + title + " module", e);
         }
     }
