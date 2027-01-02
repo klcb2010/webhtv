@@ -74,16 +74,9 @@ public class YouTube implements Source.Extractor {
 
     @Override
     public String fetch(String url) throws Exception {
-        // fengmi.newpipe: 匿名提取被 YouTube 风控拦截时，用隐藏 WebView 兜底（等同浏览器）
-        try {
-            Playback playback = resolve(NewPipeRuntime.get().extract(url), false);
-            if (playback.sabr() != null) throw new ExtractException(ResUtil.getString(R.string.error_play_url));
-            return playback.url();
-        } catch (Exception e) {
-            Playback fallback = webViewPlayback(url, e);
-            if (fallback != null) return fallback.url();
-            throw e;
-        }
+        Playback playback = resolve(NewPipeRuntime.get().extract(url), false);
+        if (playback.sabr() != null) throw new ExtractException(ResUtil.getString(R.string.error_play_url));
+        return playback.url();
     }
 
     @Override
@@ -108,7 +101,8 @@ public class YouTube implements Source.Extractor {
             return playback.url();
         } catch (Exception e) {
             ModDebugLog.w("YT", "fetch failed url=" + shortUrl(url) + " ms=" + (SystemClock.elapsedRealtime() - started) + " " + e + " | " + trace(e));
-            Playback fallback = webViewPlayback(url, e);
+            // fengmi.newpipe: 只有油管站点（key=YouTube / YouTube1）才走隐藏 WebView 兜底，其它站点不起 WebView
+            Playback fallback = webViewAllowed(result.getKey()) ? webViewPlayback(url, e) : null;
             if (fallback != null) {
                 result.setUrl(fallback.url());
                 result.useYouTubeSource(fallback.sabr(), fallback.qualities());
@@ -118,6 +112,11 @@ public class YouTube implements Source.Extractor {
             }
             throw e;
         }
+    }
+
+    // fengmi.newpipe: WebView 兜底白名单（只有油管站点才启用，避免对普通站点消耗 WebView 资源）
+    private static boolean webViewAllowed(@Nullable String key) {
+        return key != null && ("youtube".equalsIgnoreCase(key) || "youtube1".equalsIgnoreCase(key));
     }
 
     // fengmi.newpipe: 隐藏 WebView 兜底（NewPipe 匿名提取被风控拦截时，等同浏览器取流）
