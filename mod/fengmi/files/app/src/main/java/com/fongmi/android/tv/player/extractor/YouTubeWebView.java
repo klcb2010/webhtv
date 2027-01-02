@@ -4,6 +4,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -12,8 +13,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.player.sabr.PoTokenWebViewMinter;
 import com.fongmi.android.tv.utils.ModDebugLog;
 import com.fongmi.android.tv.utils.WebViewUtil;
+import com.github.catvod.net.OkHttp;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -28,14 +31,23 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+
 /**
- * fengmi: YouTube 隐藏 WebView 兜底解析。
+ * fengmi: YouTube 匿名兜底解析（当内置 NewPipe 提取被 YouTube 风控 / LOGIN_REQUIRED 拦住时）。
  *
- * <p>内置 NewPipe 提取在没有 poToken 的匿名请求下，遇到被 YouTube 风控的出口 IP 会返回
- * LOGIN_REQUIRED（Sign in to confirm you're not a bot）。此时用不可见的 WebView 打开 watch
- * 页面（等同浏览器环境），页面自身会用 BotGuard 生成 poToken 并重新请求 player 接口，
- * 通过注入 JS 轮询 {@code movie_player.getPlayerResponse()}（拿不到时退回
- * {@code ytInitialPlayerResponse}），得到带 poToken 的流信息。</p>
+ * <p>两条路：
+ * <ol>
+ *   <li>隐藏 WebView 打开 watch 页面，页面自身用 BotGuard 拿 poToken 后重新请求 player 接口，
+ *       轮询 {@code movie_player.getPlayerResponse()} 拿到流信息（短超时，快）；</li>
+ *   <li>WebView 页面仍被要求登录时，用 {@link PoTokenWebViewMinter} 铸 content-bound poToken +
+ *       visitorData，直接 POST innertube {@code youtubei/v1/player}（WEB client，带
+ *       serviceIntegrityDimensions.poToken），用返回的 streamingData 取流。</li>
+ * </ol>
  *
  * <p>全程无界面、不弹窗；失败返回 null，由调用方照旧走失败分支。</p>
  */
@@ -43,13 +55,16 @@ final class YouTubeWebView {
 
     private static final String TAG = "YT";
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    private static final String FALLBACK_API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
+    private static final String FALLBACK_CLIENT_VERSION = "2.20250101.00.00";
     private static final long FIRST_DELAY_MS = 1500L;
     private static final long POLL_MS = 700L;
-    private static final long TIMEOUT_MS = 18000L;
+    private static final long PAGE_TIMEOUT_MS = 5000L;
+    private static final long PAGE_AWAIT_MS = PAGE_TIMEOUT_MS + 4000L;
     private static final long CACHE_TTL_MS = 10 * 60 * 1000L;
     private static final int CACHE_SIZE = 16;
 
-    // 返回紧凑 JSON；非 OK 时只返回 status/reason，让 Java 侧继续轮询等页面 BotGuard 重试
+    // 返回紧凑 JSON；非 OK 时只返回 status/reason，让 Java 侧继续轮询（最多 PAGE_TIMEOUT_MS）
     private static final String SCRIPT = "(function(){try{"
             + "var r0=window.ytInitialPlayerResponse||null;"
             + "var r1=null;"
@@ -62,7 +77,7 @@ final class YouTubeWebView {
             + "var sd=r.streamingData;if(!sd)return JSON.stringify({status:'NOSTREAM'});"
             + "var out={status:'OK',duration:(r.videoDetails&&r.videoDetails.lengthSeconds)?parseInt(r.videoDetails.lengthSeconds,10):0,fmts:[],v:null,a:null};"
             + "var fm=sd.formats||[];"
-            + "for(var i=0;i<fm.length;i++){var f=fm[i];if(!f.url)continue;out.fmts.push({i:f.itag||0,w:f.width||0,h:f.height||0,m:f.mimeType||'',u:f.url});}"
+            + "for(var i=0;i<fm.length;i++){var f=fm[i];if(!f.url)continue;out.fmts.push({i:f.itag||0,w:f.width||0,h:f.height||0,m:f.mimeType||'',c:f.codec||'',b:f.bitrate||0,u:f.url});}"
             + "var ad=sd.adaptiveFormats||[];"
             + "var bv=null,bh=-1,bb=-1;"
             + "for(var j=0;j<ad.length;j++){var x=ad[j];if(!x.url||!x.mimeType)continue;if(x.mimeType.indexOf('video/')!==0)continue;var h=x.height||0;if(h>bh||(h===bh&&(x.bitrate||0)>bb)){bv=x;bh=h;bb=x.bitrate||0;}}"
@@ -128,33 +143,11 @@ final class YouTubeWebView {
                 }
             }
         }
-        if (!WebViewUtil.support()) {
-            ModDebugLog.w(TAG, "webview unsupported");
-            return null;
-        }
         long started = SystemClock.elapsedRealtime();
-        CountDownLatch done = new CountDownLatch(1);
-        AtomicReference<Data> payload = new AtomicReference<>();
-        AtomicReference<String> error = new AtomicReference<>();
-        AtomicReference<String> lastStatus = new AtomicReference<>();
-        Handler handler = new Handler(Looper.getMainLooper());
-        handler.post(() -> start(videoId, handler, payload, error, lastStatus, done));
-        boolean completed;
-        try {
-            completed = done.await(TIMEOUT_MS + 4000L, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return null;
-        }
-        if (!completed) {
-            ModDebugLog.w(TAG, "webview timeout id=" + videoId + " ms=" + (SystemClock.elapsedRealtime() - started));
-            return null;
-        }
-        Data data = payload.get();
+        Data data = WebViewUtil.support() ? loadPage(videoId, started) : null;
+        if (data == null) data = loadInnertube(videoId, started);
         if (data == null) {
-            ModDebugLog.w(TAG, "webview empty id=" + videoId + " " + (error.get() == null ? "" : error.get())
-                    + (lastStatus.get() == null ? "" : " status=" + lastStatus.get())
-                    + " ms=" + (SystemClock.elapsedRealtime() - started));
+            ModDebugLog.w(TAG, "webview fallback give up id=" + videoId + " ms=" + (SystemClock.elapsedRealtime() - started));
             return null;
         }
         ModDebugLog.i(TAG, "webview ready id=" + videoId + " ms=" + (SystemClock.elapsedRealtime() - started)
@@ -163,6 +156,34 @@ final class YouTubeWebView {
                 + " a=" + (data.audio == null ? "-" : data.audio.itag + "@" + data.audio.bitrate));
         synchronized (CACHE) {
             CACHE.put(videoId, new CacheEntry(data));
+        }
+        return data;
+    }
+
+    // ---------------------------------------------------------------- 路线 1：隐藏 WebView 打开页面
+    private static Data loadPage(String videoId, long started) {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<Data> payload = new AtomicReference<>();
+        AtomicReference<String> error = new AtomicReference<>();
+        AtomicReference<String> lastStatus = new AtomicReference<>();
+        Handler handler = new Handler(Looper.getMainLooper());
+        handler.post(() -> start(videoId, handler, payload, error, lastStatus, done));
+        boolean completed;
+        try {
+            completed = done.await(PAGE_AWAIT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        if (!completed) {
+            ModDebugLog.w(TAG, "webview page timeout id=" + videoId + " ms=" + (SystemClock.elapsedRealtime() - started));
+            return null;
+        }
+        Data data = payload.get();
+        if (data == null) {
+            ModDebugLog.w(TAG, "webview page failed id=" + videoId + " " + (error.get() == null ? "" : error.get())
+                    + (lastStatus.get() == null ? "" : " status=" + lastStatus.get())
+                    + " ms=" + (SystemClock.elapsedRealtime() - started));
         }
         return data;
     }
@@ -210,7 +231,7 @@ final class YouTubeWebView {
             }
             done.countDown();
         };
-        long deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS;
+        long deadline = SystemClock.elapsedRealtime() + PAGE_TIMEOUT_MS;
         Runnable[] poll = new Runnable[1];
         poll[0] = () -> {
             if (finished.get()) return;
@@ -226,7 +247,7 @@ final class YouTubeWebView {
                     if (text != null) {
                         String status = statusOf(text);
                         if ("OK".equals(status)) {
-                            Data data = parse(text);
+                            Data data = parseCompact(text);
                             if (data != null) {
                                 payload.set(data);
                                 cleanup.run();
@@ -237,7 +258,6 @@ final class YouTubeWebView {
                             cleanup.run();
                             return;
                         } else if (!status.isEmpty()) {
-                            // 页面自身还在用 BotGuard 重试，继续等到超时
                             lastStatus.set(status + " " + reasonOf(text));
                         }
                     }
@@ -262,6 +282,137 @@ final class YouTubeWebView {
             return;
         }
         handler.postDelayed(poll[0], FIRST_DELAY_MS);
+    }
+
+    // ---------------------------------------------------------------- 路线 2：poToken + innertube player
+    private static Data loadInnertube(String videoId, long started) {
+        try {
+            PoTokenWebViewMinter minter = new PoTokenWebViewMinter(OkHttp.client());
+            byte[] bytes = minter.poToken(videoId);
+            String token = minter.tokenText();
+            if (token == null || token.isEmpty()) {
+                if (bytes == null || bytes.length == 0) return null;
+                token = Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+            }
+            String visitorData = minter.visitorData() == null ? "" : minter.visitorData();
+            String clientVersion = minter.clientVersion() == null ? "" : minter.clientVersion();
+            String apiKey = minter.apiKey() == null ? "" : minter.apiKey();
+            if (clientVersion.isEmpty()) clientVersion = FALLBACK_CLIENT_VERSION;
+            if (apiKey.isEmpty()) apiKey = FALLBACK_API_KEY;
+            JSONObject client = new JSONObject();
+            client.put("clientName", "WEB");
+            client.put("clientVersion", clientVersion);
+            client.put("hl", "en");
+            client.put("gl", "US");
+            if (!visitorData.isEmpty()) client.put("visitorData", visitorData);
+            JSONObject context = new JSONObject();
+            context.put("client", client);
+            JSONObject body = new JSONObject();
+            body.put("context", context);
+            body.put("videoId", videoId);
+            body.put("contentCheckOk", true);
+            body.put("racyCheckOk", true);
+            body.put("serviceIntegrityDimensions", new JSONObject().put("poToken", token));
+            Request request = new Request.Builder()
+                    .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false&key=" + apiKey)
+                    .header("User-Agent", UA)
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .header("Origin", "https://www.youtube.com")
+                    .header("Referer", "https://www.youtube.com/watch?v=" + videoId)
+                    .header("X-Goog-Visitor-Id", visitorData)
+                    .header("X-Youtube-Client-Name", "1")
+                    .header("X-Youtube-Client-Version", clientVersion)
+                    .post(RequestBody.create(body.toString(), MediaType.parse("application/json")))
+                    .build();
+            try (Response response = OkHttp.client(15000L).newCall(request).execute()) {
+                if (!response.isSuccessful()) {
+                    ModDebugLog.w(TAG, "innertube http=" + response.code() + " ms=" + (SystemClock.elapsedRealtime() - started));
+                    return null;
+                }
+                ResponseBody rb = response.body();
+                if (rb == null) return null;
+                return fromPlayerResponse(new JSONObject(rb.string()), started);
+            }
+        } catch (Throwable t) {
+            ModDebugLog.w(TAG, "innertube failed ms=" + (SystemClock.elapsedRealtime() - started) + " " + t);
+            return null;
+        }
+    }
+
+    private static Data fromPlayerResponse(JSONObject r, long started) {
+        JSONObject ps = r.optJSONObject("playabilityStatus");
+        String status = ps == null ? "" : ps.optString("status", "");
+        if (!"OK".equals(status)) {
+            ModDebugLog.w(TAG, "innertube status=" + status + " reason=" + (ps == null ? "" : ps.optString("reason", ""))
+                    + " ms=" + (SystemClock.elapsedRealtime() - started));
+            return null;
+        }
+        JSONObject sd = r.optJSONObject("streamingData");
+        if (sd == null) {
+            ModDebugLog.w(TAG, "innertube no streamingData");
+            return null;
+        }
+        Data data = new Data();
+        data.status = status;
+        JSONObject details = r.optJSONObject("videoDetails");
+        data.duration = details == null ? 0L : details.optLong("lengthSeconds", 0L);
+        JSONArray fm = sd.optJSONArray("formats");
+        if (fm != null) {
+            for (int i = 0; i < fm.length(); i++) {
+                Track track = rawTrack(fm.optJSONObject(i));
+                if (track != null) data.formats.add(track);
+            }
+            data.formats.sort((a, b) -> Integer.compare(b.height, a.height));
+        }
+        JSONArray ad = sd.optJSONArray("adaptiveFormats");
+        if (ad != null) {
+            Track video = null;
+            Track audioMp4 = null;
+            Track audioAny = null;
+            for (int i = 0; i < ad.length(); i++) {
+                JSONObject item = ad.optJSONObject(i);
+                if (item == null) continue;
+                String mime = item.optString("mimeType", "");
+                Track track = rawTrack(item);
+                if (track == null) continue;
+                if (mime.startsWith("video/")) {
+                    if (video == null || track.height > video.height
+                            || (track.height == video.height && track.bitrate > video.bitrate)) video = track;
+                } else if (mime.startsWith("audio/")) {
+                    if (audioAny == null) audioAny = track;
+                    if (mime.contains("mp4") && track.bitrate <= 170000 && (audioMp4 == null || track.bitrate > audioMp4.bitrate)) audioMp4 = track;
+                }
+            }
+            data.video = video;
+            data.audio = audioMp4 != null ? audioMp4 : audioAny;
+        }
+        return data;
+    }
+
+    private static Track rawTrack(JSONObject item) {
+        if (item == null) return null;
+        String url = item.optString("url", "");
+        if (url.isEmpty()) return null;
+        Track track = new Track();
+        track.itag = item.optInt("itag", 0);
+        track.url = url;
+        track.mimeType = item.optString("mimeType", "");
+        track.codec = "";
+        track.bitrate = item.optLong("bitrate", 0L);
+        track.width = item.optInt("width", 0);
+        track.height = item.optInt("height", 0);
+        track.fps = item.optInt("fps", 0);
+        JSONObject init = item.optJSONObject("initRange");
+        if (init != null) {
+            track.initStart = number(init.optString("start", "0"));
+            track.initEnd = number(init.optString("end", "0"));
+        }
+        JSONObject index = item.optJSONObject("indexRange");
+        if (index != null) {
+            track.indexStart = number(index.optString("start", "0"));
+            track.indexEnd = number(index.optString("end", "0"));
+        }
+        return track;
     }
 
     private static String decode(String value) {
@@ -292,7 +443,7 @@ final class YouTubeWebView {
         }
     }
 
-    private static Data parse(String text) {
+    private static Data parseCompact(String text) {
         try {
             JSONObject json = new JSONObject(text);
             Data data = new Data();
@@ -301,13 +452,13 @@ final class YouTubeWebView {
             JSONArray formats = json.optJSONArray("fmts");
             if (formats != null) {
                 for (int i = 0; i < formats.length(); i++) {
-                    Track track = track(formats.optJSONObject(i));
+                    Track track = compactTrack(formats.optJSONObject(i));
                     if (track != null) data.formats.add(track);
                 }
                 data.formats.sort((a, b) -> Integer.compare(b.height, a.height));
             }
-            data.video = track(json.optJSONObject("v"));
-            data.audio = track(json.optJSONObject("a"));
+            data.video = compactTrack(json.optJSONObject("v"));
+            data.audio = compactTrack(json.optJSONObject("a"));
             return data;
         } catch (Throwable t) {
             ModDebugLog.w(TAG, "webview parse failed " + t);
@@ -315,7 +466,7 @@ final class YouTubeWebView {
         }
     }
 
-    private static Track track(JSONObject item) {
+    private static Track compactTrack(JSONObject item) {
         if (item == null) return null;
         String url = item.optString("u", "");
         if (url.isEmpty()) return null;

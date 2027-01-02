@@ -30,7 +30,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
-final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
+public final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
 
     // BgUtils 4.0.3 的 USER_AGENT；首頁、interpreter、WebView、GenerateIT 全程同一 UA
     // （PipePipe 文件：任一步驟 UA 不同，attestation 會持續被要求）。
@@ -50,9 +50,40 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
     private static final Semaphore MINT_LOCK = new Semaphore(1);
 
     private final Call.Factory calls;
+    private volatile String visitorData = "";
+    private volatile String clientVersion = "";
+    private volatile String apiKey = "";
+    private volatile String tokenText = "";
 
-    PoTokenWebViewMinter(Call.Factory calls) {
+    public PoTokenWebViewMinter(Call.Factory calls) {
         this.calls = calls;
+    }
+
+    // fengmi: 供 innertube player 请求复用（visitorData / 客户端版本 / API key / 原始 token 字符串）
+    public String visitorData() {
+        return visitorData;
+    }
+
+    public String clientVersion() {
+        return clientVersion;
+    }
+
+    public String apiKey() {
+        return apiKey;
+    }
+
+    public String tokenText() {
+        return tokenText;
+    }
+
+    private void readYtcfg(String ytcfg) {
+        try {
+            JSONObject config = new JSONObject(ytcfg);
+            visitorData = config.optString("VISITOR_DATA", "");
+            clientVersion = config.optString("INNERTUBE_CLIENT_VERSION", "");
+            apiKey = config.optString("INNERTUBE_API_KEY", "");
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
@@ -93,13 +124,16 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
     private byte[] mint(String videoId, long deadline) throws IOException, InterruptedException {
         String page = fetch(YOUTUBE_HOME, deadline);
         String ytcfg = extractYtcfg(page);
+        readYtcfg(ytcfg);
         JSONObject challenge = extractChallenge(page);
         String program = challenge.optString("program");
         String globalName = challenge.optString("globalName");
         if (program.isEmpty() || globalName.isEmpty()) throw new IOException("PO token: incomplete bgChallenge");
         String interpreter = readInterpreter(challenge, deadline);
         String html = buildHtml(ytcfg, interpreter, program, globalName, videoId);
-        return decodeToken(new VerificationWebView(YOUTUBE_HOME, USER_AGENT).await(html, deadline));
+        String token = new VerificationWebView(YOUTUBE_HOME, USER_AGENT).await(html, deadline);
+        tokenText = token == null ? "" : token;
+        return decodeToken(token);
     }
 
     private String readInterpreter(JSONObject challenge, long deadline) throws IOException, InterruptedException {
