@@ -487,6 +487,34 @@ jobs:
             --no-daemon --stacktrace --console=plain
           find app/build/outputs/apk/mobile -type f -name '*.apk' -printf '%p %s bytes\n'
 
+      - name: Verify NewPipe bundled in all release APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import os
+          import zipfile
+
+          apks = glob.glob("app/build/outputs/apk/leanback/**/*.apk", recursive=True)
+          apks += glob.glob("app/build/outputs/apk/mobile/**/*.apk", recursive=True)
+          apks = sorted(set(apks))
+          if len(apks) != 4:
+              raise SystemExit(f"ERROR: expected 4 release APKs, found {len(apks)}: {apks}")
+          for apk in apks:
+              name = os.path.basename(apk)
+              abi = "armeabi-v7a" if "armeabi" in name or "v7a" in name else "arm64-v8a"
+              asset = f"assets/fengmi_modules/newpipe-{abi}.apk"
+              with zipfile.ZipFile(apk) as z:
+                  names = set(z.namelist())
+                  if asset not in names:
+                      raise SystemExit(f"ERROR: {name} missing {asset}")
+                  data = z.read(asset)
+                  if len(data) < 100_000:
+                      raise SystemExit(f"ERROR: {name} contains suspiciously small NewPipe module ({len(data)} bytes)")
+                  print(f"VERIFIED {name}: {asset} ({len(data)} bytes)")
+          PY
+
       - name: Publish APKs as GitHub release
         if: success()
         shell: bash
