@@ -61,7 +61,6 @@ public class PersonalSettingActivity extends BaseActivity {
         bind(binding.dialogSort, binding.dialogSortText, PersonalSettings.SITE_HEALTH_DIALOG_SORT, true);
         bind(binding.driveCheck, binding.driveCheckText, PersonalSettings.DRIVE_CHECK, true);
         bind(binding.episodeHistory, binding.episodeHistoryText, PersonalSettings.EPISODE_HISTORY, true);
-        bind(binding.playBackToDetail, binding.playBackToDetailText, PersonalSettings.PLAY_BACK_TO_DETAIL, true);
         bind(binding.autoCheckUpdate, binding.autoCheckUpdateText, PersonalSettings.AUTO_CHECK_UPDATE, false);
         bind(binding.homeEnterLive, binding.homeEnterLiveText, PersonalSettings.HOME_ENTER_LIVE, false);
         binding.homePush.setOnClickListener(v -> {
