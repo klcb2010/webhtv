@@ -275,7 +275,7 @@ jobs:
           tok = os.environ.get("GITHUB_TOKEN", "")
           data = json.load(open("/tmp/fongmi-modules.json"))
           assets = data.get("assets", [])
-          for mid in ["mpv", "quickjs", "thunder"]:
+          for mid in ["mpv", "newpipe", "quickjs", "thunder"]:
               match = [a for a in assets if a["name"].startswith(f"runtime-{mid}-") and a["name"].endswith("-arm64-v8a.apk")]
               if not match:
                   print("WARN module asset missing:", mid)
