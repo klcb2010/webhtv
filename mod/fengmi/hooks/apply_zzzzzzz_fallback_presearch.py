@@ -82,7 +82,7 @@ def main() -> None:
         "        if (state.isAutoFallback() && state.hasSources()) {\n"
         "            nextSource();\n"
         "            return;\n"
-        }\n",
+        "        }\n",
         "policy nextLineOrSource",
         "nextSource();\n            return;",
     )
