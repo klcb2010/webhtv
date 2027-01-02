@@ -16,7 +16,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.TimeZone;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Semaphore;
@@ -54,6 +57,7 @@ public final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvide
     private volatile String clientVersion = "";
     private volatile String apiKey = "";
     private volatile String tokenText = "";
+    private final Map<String, String> cookies = new ConcurrentHashMap<>();
 
     public PoTokenWebViewMinter(Call.Factory calls) {
         this.calls = calls;
@@ -74,6 +78,35 @@ public final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvide
 
     public String tokenText() {
         return tokenText;
+    }
+
+    /** fengmi: 首页响应带回的 Cookie（VISITOR_INFO1_LIVE 等），供 innertube player 请求保持一致。 */
+    public String cookie() {
+        if (cookies.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> entry : cookies.entrySet()) {
+            if (sb.length() > 0) sb.append("; ");
+            sb.append(entry.getKey()).append('=').append(entry.getValue());
+        }
+        return sb.toString();
+    }
+
+    private void captureCookies(Response response) {
+        try {
+            List<String> lines = response.headers("Set-Cookie");
+            if (lines == null) return;
+            for (String line : lines) {
+                if (line == null) continue;
+                int semi = line.indexOf(';');
+                String pair = semi > 0 ? line.substring(0, semi) : line;
+                int eq = pair.indexOf('=');
+                if (eq <= 0) continue;
+                String name = pair.substring(0, eq).trim();
+                String value = pair.substring(eq + 1).trim();
+                if (!name.isEmpty()) cookies.put(name, value);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private void readYtcfg(String ytcfg) {
@@ -396,6 +429,7 @@ public final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvide
             @Override
             public void onResponse(Call call, Response response) {
                 try (response) {
+                    captureCookies(response);
                     page.complete(readPage(response));
                 } catch (IOException | RuntimeException e) {
                     page.completeExceptionally(e);

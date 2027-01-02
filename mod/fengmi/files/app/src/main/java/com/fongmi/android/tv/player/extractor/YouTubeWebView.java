@@ -297,59 +297,89 @@ final class YouTubeWebView {
             String visitorData = minter.visitorData() == null ? "" : minter.visitorData();
             String clientVersion = minter.clientVersion() == null ? "" : minter.clientVersion();
             String apiKey = minter.apiKey() == null ? "" : minter.apiKey();
+            String cookie = minter.cookie() == null ? "" : minter.cookie();
             if (clientVersion.isEmpty()) clientVersion = FALLBACK_CLIENT_VERSION;
             if (apiKey.isEmpty()) apiKey = FALLBACK_API_KEY;
-            JSONObject client = new JSONObject();
-            client.put("clientName", "WEB");
-            client.put("clientVersion", clientVersion);
-            client.put("hl", "en");
-            client.put("gl", "US");
-            if (!visitorData.isEmpty()) client.put("visitorData", visitorData);
-            JSONObject context = new JSONObject();
-            context.put("client", client);
-            JSONObject body = new JSONObject();
-            body.put("context", context);
-            body.put("videoId", videoId);
-            body.put("contentCheckOk", true);
-            body.put("racyCheckOk", true);
-            body.put("serviceIntegrityDimensions", new JSONObject().put("poToken", token));
-            Request request = new Request.Builder()
-                    .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false&key=" + apiKey)
-                    .header("User-Agent", UA)
-                    .header("Accept-Language", "en-US,en;q=0.9")
-                    .header("Origin", "https://www.youtube.com")
-                    .header("Referer", "https://www.youtube.com/watch?v=" + videoId)
-                    .header("X-Goog-Visitor-Id", visitorData)
-                    .header("X-Youtube-Client-Name", "1")
-                    .header("X-Youtube-Client-Version", clientVersion)
-                    .post(RequestBody.create(body.toString(), MediaType.parse("application/json")))
-                    .build();
-            try (Response response = OkHttp.client(15000L).newCall(request).execute()) {
-                if (!response.isSuccessful()) {
-                    ModDebugLog.w(TAG, "innertube http=" + response.code() + " ms=" + (SystemClock.elapsedRealtime() - started));
-                    return null;
-                }
-                ResponseBody rb = response.body();
-                if (rb == null) return null;
-                return fromPlayerResponse(new JSONObject(rb.string()), started);
-            }
+            ModDebugLog.i(TAG, "innertube token=" + token.length() + " visitor=" + visitorData.length()
+                    + " cookie=" + cookie.length() + " ver=" + clientVersion + " ms=" + (SystemClock.elapsedRealtime() - started));
+            Data data = tryClient("web", "WEB", clientVersion, "1", UA, null, visitorData, token, apiKey, cookie, videoId, started);
+            if (data != null) return data;
+            JSONObject vr = new JSONObject();
+            vr.put("deviceMake", "Oculus");
+            vr.put("deviceModel", "Quest 3");
+            vr.put("androidSdkVersion", 32);
+            vr.put("osName", "Android");
+            vr.put("osVersion", "12");
+            return tryClient("android_vr", "ANDROID_VR", "1.60.19", "28",
+                    "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 3 Build/SQ3A.220605.009.A1) gzip",
+                    vr, visitorData, token, apiKey, cookie, videoId, started);
         } catch (Throwable t) {
             ModDebugLog.w(TAG, "innertube failed ms=" + (SystemClock.elapsedRealtime() - started) + " " + t);
             return null;
         }
     }
 
-    private static Data fromPlayerResponse(JSONObject r, long started) {
+    private static Data tryClient(String tag, String name, String version, String clientId, String userAgent,
+                                  JSONObject extra, String visitorData, String token, String apiKey,
+                                  String cookie, String videoId, long started) {
+        try {
+            JSONObject client = new JSONObject();
+            client.put("clientName", name);
+            client.put("clientVersion", version);
+            client.put("hl", "en");
+            client.put("gl", "US");
+            if (!visitorData.isEmpty()) client.put("visitorData", visitorData);
+            if (extra != null) {
+                for (java.util.Iterator<String> it = extra.keys(); it.hasNext(); ) {
+                    String k = it.next();
+                    client.put(k, extra.get(k));
+                }
+            }
+            JSONObject body = new JSONObject();
+            body.put("context", new JSONObject().put("client", client));
+            body.put("videoId", videoId);
+            body.put("contentCheckOk", true);
+            body.put("racyCheckOk", true);
+            body.put("serviceIntegrityDimensions", new JSONObject().put("poToken", token));
+            Request.Builder builder = new Request.Builder()
+                    .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false&key=" + apiKey)
+                    .header("User-Agent", userAgent)
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .header("Origin", "https://www.youtube.com")
+                    .header("Referer", "https://www.youtube.com/watch?v=" + videoId)
+                    .header("X-Goog-Visitor-Id", visitorData)
+                    .header("X-Youtube-Client-Name", clientId)
+                    .header("X-Youtube-Client-Version", version)
+                    .post(RequestBody.create(body.toString(), MediaType.parse("application/json")));
+            if (cookie != null && !cookie.isEmpty()) builder.header("Cookie", cookie);
+            try (Response response = OkHttp.client(15000L).newCall(builder.build()).execute()) {
+                if (!response.isSuccessful()) {
+                    ModDebugLog.w(TAG, "innertube(" + tag + ") http=" + response.code() + " ms=" + (SystemClock.elapsedRealtime() - started));
+                    return null;
+                }
+                ResponseBody rb = response.body();
+                if (rb == null) return null;
+                Data data = fromPlayerResponse(new JSONObject(rb.string()), started, tag);
+                if (data != null) ModDebugLog.i(TAG, "innertube(" + tag + ") ok");
+                return data;
+            }
+        } catch (Throwable t) {
+            ModDebugLog.w(TAG, "innertube(" + tag + ") failed " + t);
+            return null;
+        }
+    }
+
+    private static Data fromPlayerResponse(JSONObject r, long started, String tag) {
         JSONObject ps = r.optJSONObject("playabilityStatus");
         String status = ps == null ? "" : ps.optString("status", "");
         if (!"OK".equals(status)) {
-            ModDebugLog.w(TAG, "innertube status=" + status + " reason=" + (ps == null ? "" : ps.optString("reason", ""))
+            ModDebugLog.w(TAG, "innertube(" + tag + ") status=" + status + " reason=" + (ps == null ? "" : ps.optString("reason", ""))
                     + " ms=" + (SystemClock.elapsedRealtime() - started));
             return null;
         }
         JSONObject sd = r.optJSONObject("streamingData");
         if (sd == null) {
-            ModDebugLog.w(TAG, "innertube no streamingData");
+            ModDebugLog.w(TAG, "innertube(" + tag + ") no streamingData");
             return null;
         }
         Data data = new Data();
