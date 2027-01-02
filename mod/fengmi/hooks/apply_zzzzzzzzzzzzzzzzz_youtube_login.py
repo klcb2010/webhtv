@@ -134,14 +134,14 @@ def patch_java(rel: str) -> None:
     if text.count(method_anchor) != 1:
         raise SystemExit(f"[youtube-login] {rel}: method anchor count {text.count(method_anchor)}")
     text = text.replace(method_anchor, METHOD + method_anchor, 1)
-    if "SettingPlayerActivity.java" in rel:
+    if "public void onResume()" in text or "protected void onResume()" in text:
         resume_anchor = "        super.onResume();\n"
-        if text.count(resume_anchor) != 1:
-            raise SystemExit(f"[youtube-login] {rel}: resume anchor count {text.count(resume_anchor)}")
-        text = text.replace(resume_anchor, resume_anchor + RESUME_LINE, 1)
+        if text.count(resume_anchor) >= 1:
+            text = text.replace(resume_anchor, resume_anchor + RESUME_LINE, 1)
+        else:
+            print(f"[youtube-login] {rel}: onResume super anchor missing; skip resume refresh")
     else:
-        if "public void onResume()" not in text:
-            text = text.replace(method_anchor, MOBILE_RESUME + method_anchor, 1)
+        text = text.replace(method_anchor, MOBILE_RESUME + method_anchor, 1)
     path.write_text(text, encoding="utf-8")
     print(f"[youtube-login] java patched {rel}")
 
