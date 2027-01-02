@@ -73,7 +73,7 @@ jobs:
           import re
           p = Path("buildSrc/build.gradle")
           s = p.read_text(encoding="utf-8")
-          pattern = r"repositories\\s*\\{\\s*mavenCentral\\(\\)\\s*\\}"
+          pattern = r"repositories\s*\{\s*mavenCentral\(\)\s*\}"
           replacement = """repositories {
               maven { url = uri("https://maven.aliyun.com/repository/central") }
               mavenCentral()
