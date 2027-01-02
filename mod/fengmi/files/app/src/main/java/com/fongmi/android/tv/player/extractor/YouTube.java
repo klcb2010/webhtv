@@ -74,9 +74,16 @@ public class YouTube implements Source.Extractor {
 
     @Override
     public String fetch(String url) throws Exception {
-        Playback playback = resolve(NewPipeRuntime.get().extract(url), false);
-        if (playback.sabr() != null) throw new ExtractException(ResUtil.getString(R.string.error_play_url));
-        return playback.url();
+        // fengmi.newpipe: 匿名提取被 YouTube 风控拦截时，用隐藏 WebView 兜底（等同浏览器）
+        try {
+            Playback playback = resolve(NewPipeRuntime.get().extract(url), false);
+            if (playback.sabr() != null) throw new ExtractException(ResUtil.getString(R.string.error_play_url));
+            return playback.url();
+        } catch (Exception e) {
+            Playback fallback = webViewPlayback(url, e);
+            if (fallback != null) return fallback.url();
+            throw e;
+        }
     }
 
     @Override
@@ -101,7 +108,88 @@ public class YouTube implements Source.Extractor {
             return playback.url();
         } catch (Exception e) {
             ModDebugLog.w("YT", "fetch failed url=" + shortUrl(url) + " ms=" + (SystemClock.elapsedRealtime() - started) + " " + e + " | " + trace(e));
+            Playback fallback = webViewPlayback(url, e);
+            if (fallback != null) {
+                result.setUrl(fallback.url());
+                result.useYouTubeSource(fallback.sabr(), fallback.qualities());
+                ModDebugLog.i("YT", "webview fallback ok sabr=" + (fallback.sabr() != null) + " url=" + shortUrl(fallback.url())
+                        + " total=" + (SystemClock.elapsedRealtime() - started));
+                return fallback.url();
+            }
             throw e;
+        }
+    }
+
+    // fengmi.newpipe: 隐藏 WebView 兜底（NewPipe 匿名提取被风控拦截时，等同浏览器取流）
+    @Nullable
+    private Playback webViewPlayback(String url, Throwable cause) {
+        String id = videoId(url);
+        if (id == null) return null;
+        ModDebugLog.i("YT", "webview start id=" + id + " cause=" + (cause == null ? "-" : cause.getClass().getSimpleName()));
+        try {
+            YouTubeWebView.Data data = YouTubeWebView.load(id, false);
+            if (data == null) return null;
+            if (!data.formats.isEmpty()) {
+                YouTubeWebView.Track best = data.formats.get(0);
+                ModDebugLog.i("YT", "webview progressive itag=" + best.itag + " h=" + best.height);
+                return new Playback(best.url, null);
+            }
+            YouTubeWebView.Track video = data.video;
+            YouTubeWebView.Track audio = data.audio;
+            if (video == null || audio == null) return null;
+            if (video.indexEnd <= video.indexStart || audio.indexEnd <= audio.indexStart) {
+                ModDebugLog.w("YT", "webview no range v=" + video.indexStart + "-" + video.indexEnd + " a=" + audio.indexStart + "-" + audio.indexEnd);
+                return null;
+            }
+            Video v = new Video(webViewTrack(video), video.width > 0 ? video.width : null, video.height > 0 ? video.height : null, video.fps > 0 ? video.fps : null, false, null);
+            Audio a = new Audio(webViewTrack(audio), null, null, null, (AudioRole) null);
+            String mpd = getMpd(data.duration, List.of(v), List.of(a), null);
+            ModDebugLog.i("YT", "webview mpd v=" + video.itag + "@" + video.height + " a=" + audio.itag + " dur=" + data.duration);
+            return new Playback(mpd, null);
+        } catch (Throwable t) {
+            ModDebugLog.w("YT", "webview fallback failed url=" + shortUrl(url) + " " + t);
+            return null;
+        }
+    }
+
+    private Track webViewTrack(YouTubeWebView.Track item) {
+        String mime = item.mimeType == null ? "" : item.mimeType;
+        String codec = item.codec == null ? "" : item.codec;
+        int semi = mime.indexOf(';');
+        if (semi > 0) {
+            if (codec.isEmpty()) {
+                String rest = mime.substring(semi + 1);
+                int at = rest.indexOf("codecs=\"");
+                if (at >= 0) {
+                    int start = at + 8;
+                    int end = rest.indexOf('"', start);
+                    if (end > start) codec = rest.substring(start, end);
+                }
+            }
+            mime = mime.substring(0, semi).trim();
+        }
+        Integer bitrate = item.bitrate > 0 ? (int) item.bitrate : null;
+        return new Track(item.itag, item.url, mime, codec, bitrate, (int) item.initStart, (int) item.initEnd, (int) item.indexStart, (int) item.indexEnd);
+    }
+
+    @Nullable
+    private static String videoId(String url) {
+        if (TextUtils.isEmpty(url)) return null;
+        try {
+            Uri uri = UriUtil.uri(url);
+            String id = null;
+            if (isYouTube(uri)) id = uri.getQueryParameter("v");
+            if (TextUtils.isEmpty(id)) {
+                List<String> segments = uri.getPathSegments();
+                if (segments != null && !segments.isEmpty()) id = segments.get(segments.size() - 1);
+            }
+            if (id == null) return null;
+            id = id.trim();
+            int at = id.indexOf('@');
+            if (at > 0) id = id.substring(0, at);
+            return id.matches("[A-Za-z0-9_-]{11}") ? id : null;
+        } catch (Throwable t) {
+            return null;
         }
     }
 
