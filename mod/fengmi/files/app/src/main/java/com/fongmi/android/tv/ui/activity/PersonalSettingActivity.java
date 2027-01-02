@@ -52,6 +52,11 @@ public class PersonalSettingActivity extends BaseActivity {
             v.setPadding(0, insets.getInsets(WindowInsetsCompat.Type.systemBars()).top, 0, 0);
             return insets;
         });
+        android.view.ViewGroup personalContent = (android.view.ViewGroup) ((android.view.ViewGroup) binding.getRoot()).getChildAt(0);
+        addAppearanceRow(personalContent, "调试日志", PersonalSettings.label(Setting.isDebugLog()), v -> {
+            Setting.putDebugLog(!Setting.isDebugLog());
+            updateAppearanceRow("调试日志", PersonalSettings.label(Setting.isDebugLog()));
+        });
         bind(binding.siteHealthSort, binding.siteHealthSortText, PersonalSettings.SITE_HEALTH_SORT, true);
         bind(binding.dialogSort, binding.dialogSortText, PersonalSettings.SITE_HEALTH_DIALOG_SORT, true);
         bind(binding.driveCheck, binding.driveCheckText, PersonalSettings.DRIVE_CHECK, true);
@@ -91,7 +96,6 @@ public class PersonalSettingActivity extends BaseActivity {
         addSubtitleAppearanceRows();
 
         addPlaybackRuntimeRows();
-        android.view.ViewGroup personalContent = (android.view.ViewGroup) ((android.view.ViewGroup) binding.getRoot()).getChildAt(0);
         addAppearanceRow(personalContent, "自动备份", PersonalSettings.label(Setting.isAutoBackup()), v -> {
             Setting.putAutoBackup(!Setting.isAutoBackup());
             updateAppearanceRow("自动备份", PersonalSettings.label(Setting.isAutoBackup()));
@@ -109,7 +113,13 @@ public class PersonalSettingActivity extends BaseActivity {
         if (content == null || content.getChildCount() < 3) return;
         java.util.List<android.view.View> rows = new java.util.ArrayList<>();
         for (int i = 1; i < content.getChildCount(); i++) rows.add(content.getChildAt(i));
-        rows.sort((left, right) -> compareSettingRows(getSettingRowTitle(left), getSettingRowTitle(right)));
+        rows.sort((left, right) -> {
+            String a = getSettingRowTitle(left);
+            String b = getSettingRowTitle(right);
+            if ("调试日志".equals(a)) return "调试日志".equals(b) ? 0 : -1;
+            if ("调试日志".equals(b)) return 1;
+            return compareSettingRows(a, b);
+        });
         for (int i = content.getChildCount() - 1; i >= 1; i--) content.removeViewAt(i);
         for (android.view.View row : rows) content.addView(row);
     }
@@ -255,6 +265,7 @@ public class PersonalSettingActivity extends BaseActivity {
             case "搜索线程": return String.valueOf(Setting.getSearchThread());
             case "显示当前视频大小": return PersonalSettings.label(Setting.isShowVideoSize());
             case "MPV截图": return PersonalSettings.label(Setting.isMpvScreenshotEnabled());
+            case "调试日志": return PersonalSettings.label(Setting.isDebugLog());
             case "自动备份": return PersonalSettings.label(Setting.isAutoBackup());
             case "家长控制": return PersonalSettings.label(Setting.isChildLockEnabled());
             default: return "";
@@ -308,6 +319,7 @@ public class PersonalSettingActivity extends BaseActivity {
         binding.homePushText.setText(PersonalSettings.label(Setting.isHomePush()));
         binding.globalToastText.setText(PersonalSettings.label(Setting.isGlobalToast()));
         binding.liveForceExoText.setText(PersonalSettings.label(Setting.isLiveForceExo()));
+        updateAppearanceRow("调试日志", PersonalSettings.label(Setting.isDebugLog()));
         updateAppearanceRow("退出清理缓存", exitClearCacheLabel());
         updateAppearanceRow("搜索线程", String.valueOf(Setting.getSearchThread()));
         updateAppearanceRow("显示当前视频大小", PersonalSettings.label(Setting.isShowVideoSize()));
