@@ -19,6 +19,7 @@ public final class SubtitleRestoreCoordinator {
 
     private static final String TAG = "SubRestore";
     private static final String PREFIX = "fengmi_external_sub_";
+    private static final int MAX_NAME_CHARS = 60;
 
     private SubtitleRestoreCoordinator() {
     }
@@ -26,13 +27,14 @@ public final class SubtitleRestoreCoordinator {
     public static void remember(History history, Sub sub) {
         if (history == null || sub == null || TextUtils.isEmpty(sub.getUrl())) return;
         try {
-            Sub durable = makeDurable(sub);
+            String epId = episodeId(history.getEpisodeUrl());
+            Sub durable = makeDurable(sub, episodeTitle(history));
             SubtitleSource source = new SubtitleSource(
                     durable.getName(), durable.getUrl(), durable.getLang(),
-                    durable.getFormat(), history.getEpisodeUrl(), episodeId(history.getEpisodeUrl()));
-            Prefers.put(key(history.getKey()), App.gson().toJson(source));
+                    durable.getFormat(), history.getEpisodeUrl(), epId);
+            Prefers.put(key(history.getKey(), epId), App.gson().toJson(source));
             ModDebugLog.i(TAG, "remember name=" + durable.getName() + " lang=" + durable.getLang()
-                    + " fmt=" + durable.getFormat() + " ep=" + source.episodeId + " url=" + durable.getUrl());
+                    + " fmt=" + durable.getFormat() + " ep=" + epId + " url=" + durable.getUrl());
         } catch (Throwable e) {
             ModDebugLog.w(TAG, "remember failed: " + e);
         }
@@ -45,24 +47,27 @@ public final class SubtitleRestoreCoordinator {
     public static Sub restore(History history, Result result) {
         if (history == null || result == null) return null;
         try {
-            String json = Prefers.getString(key(history.getKey()));
+            String epId = episodeId(history.getEpisodeUrl());
+            String json = Prefers.getString(key(history.getKey(), epId));
+            if (TextUtils.isEmpty(json)) json = Prefers.getString(PREFIX + digest(history.getKey() == null ? "" : history.getKey()));
             if (TextUtils.isEmpty(json)) return null;
             SubtitleSource source = App.gson().fromJson(json, SubtitleSource.class);
             if (source == null || TextUtils.isEmpty(source.url)) return null;
             String savedId = !TextUtils.isEmpty(source.episodeId) ? source.episodeId : episodeId(source.episodeUrl);
-            String currentId = episodeId(history.getEpisodeUrl());
-            if (!savedId.isEmpty() && !currentId.isEmpty() && !savedId.equalsIgnoreCase(currentId)) {
-                ModDebugLog.i(TAG, "restore skip: episode changed saved=" + savedId + " cur=" + currentId);
+            if (!savedId.isEmpty() && !epId.isEmpty() && !savedId.equalsIgnoreCase(epId)) {
+                ModDebugLog.i(TAG, "restore skip: episode changed saved=" + savedId + " cur=" + epId);
                 return null;
             }
             if (!source.url.contains("://") && !new File(source.url).isFile()) {
                 ModDebugLog.w(TAG, "restore skip: file missing " + source.url);
                 return null;
             }
-            Sub sub = Sub.from(source.name, source.url, source.lang, source.format);
+            String title = episodeTitle(history);
+            if (TextUtils.isEmpty(title)) title = source.name;
+            Sub sub = Sub.from(title, source.url, source.lang, source.format);
             sub.setFlag(androidx.media3.common.C.SELECTION_FLAG_DEFAULT);
             result.addSub(sub);
-            ModDebugLog.i(TAG, "restore hit name=" + source.name + " url=" + source.url);
+            ModDebugLog.i(TAG, "restore hit name=" + title + " url=" + source.url);
             return sub;
         } catch (Throwable e) {
             ModDebugLog.w(TAG, "restore failed: " + e);
@@ -70,16 +75,20 @@ public final class SubtitleRestoreCoordinator {
         }
     }
 
-    private static Sub makeDurable(Sub sub) {
+    private static Sub makeDurable(Sub sub, String title) {
         String url = sub.getUrl();
-        if (url.contains("://")) return sub;
+        String display = TextUtils.isEmpty(title) ? sub.getName() : title;
+        if (url.contains("://")) return Sub.from(display, url, sub.getLang(), sub.getFormat());
         File source = new File(url);
-        if (!source.isFile()) return sub;
+        if (!source.isFile()) return Sub.from(display, url, sub.getLang(), sub.getFormat());
         try {
             File directory = new File(App.get().getFilesDir(), "subtitle-restore");
             if (!directory.isDirectory() && !directory.mkdirs()) return sub;
-            File target = new File(directory, digest(url) + "_" + source.getName());
-            if (!target.isFile() || target.length() != source.length()) {
+            String base = sanitizeName(title);
+            if (base.isEmpty()) base = sanitizeName(stripExt(source.getName()));
+            if (base.isEmpty()) base = digest(url).substring(0, 16);
+            File target = new File(directory, base + extOf(source.getName()));
+            if (!target.getAbsolutePath().equals(source.getAbsolutePath()) && (!target.isFile() || target.length() != source.length())) {
                 try (FileInputStream input = new FileInputStream(source);
                      FileOutputStream output = new FileOutputStream(target)) {
                     byte[] buffer = new byte[64 * 1024];
@@ -88,11 +97,67 @@ public final class SubtitleRestoreCoordinator {
                     output.getFD().sync();
                 }
             }
-            return target.isFile() ? Sub.from(sub.getName(), target.getAbsolutePath(),
-                    sub.getLang(), sub.getFormat()) : sub;
+            return target.isFile() ? Sub.from(display, target.getAbsolutePath(), sub.getLang(), sub.getFormat())
+                    : Sub.from(display, url, sub.getLang(), sub.getFormat());
         } catch (Throwable ignored) {
             return sub;
         }
+    }
+
+    /**
+     * fengmi: 字幕显示名/文件名统一用「剧集名」（剧名 + 集名），
+     * 不再暴露下载缓存里的哈希文件名或 durable 文件的哈希前缀。
+     */
+    private static String episodeTitle(History history) {
+        try {
+            String vod = history.getVodName() == null ? "" : history.getVodName().trim();
+            String ep = history.getEpisode() == null ? "" : history.getEpisode().getName();
+            ep = ep == null ? "" : ep.trim();
+            int cut = ep.indexOf(" · ");
+            if (cut > 0) ep = ep.substring(0, cut).trim();
+            if (ep.isEmpty()) return vod;
+            if (vod.isEmpty()) return ep;
+            if (ep.equalsIgnoreCase(vod) || ep.startsWith(vod) || vod.contains(ep)) return ep;
+            return vod + " " + ep;
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private static String sanitizeName(String name) {
+        if (name == null) return "";
+        StringBuilder out = new StringBuilder();
+        boolean lastSpace = false;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            boolean illegal = c == '/' || c == '\\' || c == ':' || c == '*' || c == '?'
+                    || c == '"' || c == '<' || c == '>' || c == '|'
+                    || c == '\n' || c == '\r' || c == '\t' || c == 0;
+            char value = illegal ? ' ' : c;
+            if (value == ' ') {
+                if (lastSpace || out.length() == 0) continue;
+                lastSpace = true;
+            } else {
+                lastSpace = false;
+            }
+            out.append(value);
+            if (out.length() >= MAX_NAME_CHARS) break;
+        }
+        int end = out.length();
+        while (end > 0 && (out.charAt(end - 1) == ' ' || out.charAt(end - 1) == '.')) end--;
+        return out.substring(0, end).trim();
+    }
+
+    private static String stripExt(String name) {
+        if (name == null) return "";
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
+    }
+
+    private static String extOf(String name) {
+        if (name == null) return "";
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(dot) : "";
     }
 
     /**
@@ -118,8 +183,9 @@ public final class SubtitleRestoreCoordinator {
         return value;
     }
 
-    private static String key(String historyKey) {
-        return PREFIX + digest(historyKey == null ? "" : historyKey);
+    /** 每集一份记录（key 里带集 id），换集不会互相覆盖/跳过。 */
+    private static String key(String historyKey, String episodeId) {
+        return PREFIX + digest((historyKey == null ? "" : historyKey) + "|" + (episodeId == null ? "" : episodeId));
     }
 
     private static String digest(String value) {
