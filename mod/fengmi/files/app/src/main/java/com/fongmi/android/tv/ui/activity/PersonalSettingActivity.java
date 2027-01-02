@@ -114,19 +114,26 @@ public class PersonalSettingActivity extends BaseActivity {
         for (android.view.View row : rows) content.addView(row);
     }
 
-    /** 菜单名长度（码点数）升序；等长时按固定顺序（MPV截图亮度值 必须在 MPV截图对比度 上方），再按字典序。 */
+    /** 菜单名长度（码点数）升序；截图亮度、对比度及 WebDAV 同步保持指定相邻顺序。 */
     private static int compareSettingRows(String a, String b) {
-        int byLength = Integer.compare(a.codePointCount(0, a.length()), b.codePointCount(0, b.length()));
+        int byLength = Integer.compare(settingRowSortLength(a), settingRowSortLength(b));
         if (byLength != 0) return byLength;
-        int rank = Integer.compare(mpvScreenshotRank(a), mpvScreenshotRank(b));
+        int rank = Integer.compare(settingRowRank(a), settingRowRank(b));
         if (rank != 0) return rank;
         return a.compareTo(b);
     }
 
-    private static int mpvScreenshotRank(String title) {
+    private static int settingRowSortLength(String title) {
+        // WebDAV 同步紧跟 MPV截图对比度，不受其自身字母长度影响。
+        if ("WebDAV 同步".equals(title)) return "MPV截图对比度".codePointCount(0, "MPV截图对比度".length());
+        return title.codePointCount(0, title.length());
+    }
+
+    private static int settingRowRank(String title) {
         if ("MPV截图亮度值".equals(title)) return 0;
         if ("MPV截图对比度".equals(title)) return 1;
-        return 2;
+        if ("WebDAV 同步".equals(title)) return 2;
+        return 3;
     }
 
     private String getSettingRowTitle(android.view.View row) {
