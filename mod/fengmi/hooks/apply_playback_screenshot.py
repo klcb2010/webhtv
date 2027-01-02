@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""Fengmi queue 4.2: add one screenshot action to mobile and TV playback controls."""
+"""Fengmi queue 4.2: add the MPV screenshot action to mobile playback controls only."""
 from pathlib import Path
 import sys
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 LAYOUTS = {
     "mobile": ROOT / "app/src/mobile/res/layout/view_control_vod_action.xml",
-    "leanback": ROOT / "app/src/leanback/res/layout/view_control_vod_action.xml",
 }
 ACTIVITIES = {
     "mobile": ROOT / "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
-    "leanback": ROOT / "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
 }
 MARK = "fengmi.playback-screenshot"
 
@@ -26,18 +24,7 @@ def patch_layout(flavor: str, path: Path) -> None:
     anchor = '        <com.fongmi.android.tv.ui.custom.PlaybackButtonsView'
     if text.count(anchor) != 1:
         raise SystemExit(f"[fengmi] screenshot layout anchor mismatch: {flavor}")
-    if flavor == "leanback":
-        widget = '''        <com.fongmi.android.tv.ui.custom.CustomUpDownView
-            android:id="@+id/screenshot"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
-            android:text="截图"
-            android:tag="fengmi.playback-screenshot"
-            android:visibility="gone" />
-
-'''
-    else:
-        widget = '''        <com.google.android.material.textview.MaterialTextView
+    widget = '''        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/screenshot"
             style="@style/Control"
             android:text="截图"
