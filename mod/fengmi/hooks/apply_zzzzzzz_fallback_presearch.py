@@ -90,7 +90,11 @@ def main() -> None:
         "    private void fallbackToNextLineOrSource() {\n"
         "        if (!host.isSiteChangeable()) return;\n",
         "    private void fallbackToNextLineOrSource(boolean allowPush) {\n"
-        "        if (!host.isSiteChangeable() && !allowPush) return; // " + MARK + "\n",
+        "        if (!host.isSiteChangeable() && !allowPush) return; // " + MARK + "\n"
+        "        if (state.isAutoFallback() && state.hasSources()) {\n"
+        "            nextSource();\n"
+        "            return;\n"
+        "        }\n",
         "policy site permission",
         "fallbackToNextLineOrSource(boolean allowPush)",
     )
