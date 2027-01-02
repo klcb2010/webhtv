@@ -33,23 +33,30 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * <p>内置 NewPipe 提取在没有 poToken 的匿名请求下，遇到被 YouTube 风控的出口 IP 会返回
  * LOGIN_REQUIRED（Sign in to confirm you're not a bot）。此时用不可见的 WebView 打开 watch
- * 页面（等同浏览器环境：页面自己跑 BotGuard，拿到 poToken 和带 pot 的流地址），
- * 通过注入 JS 读取 {@code ytInitialPlayerResponse}，返回渐进式混合流或自适应流所需信息。</p>
+ * 页面（等同浏览器环境），页面自身会用 BotGuard 生成 poToken 并重新请求 player 接口，
+ * 通过注入 JS 轮询 {@code movie_player.getPlayerResponse()}（拿不到时退回
+ * {@code ytInitialPlayerResponse}），得到带 poToken 的流信息。</p>
  *
- * <p>全程无界面、不弹窗、不保存 cookie；失败返回 null，由调用方照旧走失败分支。</p>
+ * <p>全程无界面、不弹窗；失败返回 null，由调用方照旧走失败分支。</p>
  */
 final class YouTubeWebView {
 
     private static final String TAG = "YT";
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     private static final long FIRST_DELAY_MS = 1500L;
-    private static final long POLL_MS = 500L;
-    private static final long TIMEOUT_MS = 12000L;
+    private static final long POLL_MS = 700L;
+    private static final long TIMEOUT_MS = 18000L;
     private static final long CACHE_TTL_MS = 10 * 60 * 1000L;
     private static final int CACHE_SIZE = 16;
 
+    // 返回紧凑 JSON；非 OK 时只返回 status/reason，让 Java 侧继续轮询等页面 BotGuard 重试
     private static final String SCRIPT = "(function(){try{"
-            + "var r=window.ytInitialPlayerResponse;if(!r)return '';"
+            + "var r0=window.ytInitialPlayerResponse||null;"
+            + "var r1=null;"
+            + "var p=document.getElementById('movie_player');"
+            + "if(p&&typeof p.getPlayerResponse==='function'){try{r1=p.getPlayerResponse();}catch(e){}}"
+            + "var r=(r1&&r1.streamingData)?r1:((r0&&r0.streamingData)?r0:(r1||r0));"
+            + "if(!r)return '';"
             + "var ps=r.playabilityStatus||{};var st=ps.status||'';if(!st)return '';"
             + "if(st!=='OK')return JSON.stringify({status:st,reason:ps.reason||''});"
             + "var sd=r.streamingData;if(!sd)return JSON.stringify({status:'NOSTREAM'});"
@@ -94,7 +101,6 @@ final class YouTubeWebView {
 
     static final class Data {
         String status = "";
-        String reason = "";
         long duration;
         final List<Track> formats = new ArrayList<>();
         Track video;
@@ -128,10 +134,11 @@ final class YouTubeWebView {
         }
         long started = SystemClock.elapsedRealtime();
         CountDownLatch done = new CountDownLatch(1);
-        AtomicReference<String> payload = new AtomicReference<>();
+        AtomicReference<Data> payload = new AtomicReference<>();
         AtomicReference<String> error = new AtomicReference<>();
+        AtomicReference<String> lastStatus = new AtomicReference<>();
         Handler handler = new Handler(Looper.getMainLooper());
-        handler.post(() -> start(videoId, handler, payload, error, done));
+        handler.post(() -> start(videoId, handler, payload, error, lastStatus, done));
         boolean completed;
         try {
             completed = done.await(TIMEOUT_MS + 4000L, TimeUnit.MILLISECONDS);
@@ -143,25 +150,26 @@ final class YouTubeWebView {
             ModDebugLog.w(TAG, "webview timeout id=" + videoId + " ms=" + (SystemClock.elapsedRealtime() - started));
             return null;
         }
-        String text = payload.get();
-        if (text == null) {
-            ModDebugLog.w(TAG, "webview empty id=" + videoId + " " + (error.get() == null ? "" : error.get()) + " ms=" + (SystemClock.elapsedRealtime() - started));
+        Data data = payload.get();
+        if (data == null) {
+            ModDebugLog.w(TAG, "webview empty id=" + videoId + " " + (error.get() == null ? "" : error.get())
+                    + (lastStatus.get() == null ? "" : " status=" + lastStatus.get())
+                    + " ms=" + (SystemClock.elapsedRealtime() - started));
             return null;
         }
-        Data data = parse(text, started);
-        if (data != null) {
-            ModDebugLog.i(TAG, "webview ready id=" + videoId + " ms=" + (SystemClock.elapsedRealtime() - started)
-                    + " dur=" + data.duration + " formats=" + data.formats.size()
-                    + " v=" + (data.video == null ? "-" : data.video.itag + "@" + data.video.height)
-                    + " a=" + (data.audio == null ? "-" : data.audio.itag + "@" + data.audio.bitrate));
-            synchronized (CACHE) {
-                CACHE.put(videoId, new CacheEntry(data));
-            }
+        ModDebugLog.i(TAG, "webview ready id=" + videoId + " ms=" + (SystemClock.elapsedRealtime() - started)
+                + " dur=" + data.duration + " formats=" + data.formats.size()
+                + " v=" + (data.video == null ? "-" : data.video.itag + "@" + data.video.height)
+                + " a=" + (data.audio == null ? "-" : data.audio.itag + "@" + data.audio.bitrate));
+        synchronized (CACHE) {
+            CACHE.put(videoId, new CacheEntry(data));
         }
         return data;
     }
 
-    private static void start(String videoId, Handler handler, AtomicReference<String> payload, AtomicReference<String> error, CountDownLatch done) {
+    private static void start(String videoId, Handler handler,
+                              AtomicReference<Data> payload, AtomicReference<String> error,
+                              AtomicReference<String> lastStatus, CountDownLatch done) {
         WebView view;
         try {
             view = new WebView(App.get());
@@ -216,9 +224,22 @@ final class YouTubeWebView {
                     if (finished.get()) return;
                     String text = decode(value);
                     if (text != null) {
-                        payload.set(text);
-                        cleanup.run();
-                        return;
+                        String status = statusOf(text);
+                        if ("OK".equals(status)) {
+                            Data data = parse(text);
+                            if (data != null) {
+                                payload.set(data);
+                                cleanup.run();
+                                return;
+                            }
+                        } else if ("NOSTREAM".equals(status)) {
+                            error.set("no stream");
+                            cleanup.run();
+                            return;
+                        } else if (!status.isEmpty()) {
+                            // 页面自身还在用 BotGuard 重试，继续等到超时
+                            lastStatus.set(status + " " + reasonOf(text));
+                        }
                     }
                     handler.postDelayed(poll[0], POLL_MS);
                 });
@@ -255,16 +276,27 @@ final class YouTubeWebView {
         }
     }
 
-    private static Data parse(String text, long started) {
+    private static String statusOf(String text) {
+        try {
+            return new JSONObject(text).optString("status", "");
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static String reasonOf(String text) {
+        try {
+            return new JSONObject(text).optString("reason", "");
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static Data parse(String text) {
         try {
             JSONObject json = new JSONObject(text);
-            String status = json.optString("status", "");
-            if (!"OK".equals(status)) {
-                ModDebugLog.w(TAG, "webview status=" + status + " reason=" + json.optString("reason", "") + " ms=" + (SystemClock.elapsedRealtime() - started));
-                return null;
-            }
             Data data = new Data();
-            data.status = status;
+            data.status = json.optString("status", "OK");
             data.duration = json.optLong("duration", 0L);
             JSONArray formats = json.optJSONArray("fmts");
             if (formats != null) {
