@@ -282,6 +282,84 @@ def patch_module_view_model() -> None:
     ])
 
 
+# ---------------------------------------------------------------- api/SiteApi.java (spider fallback)
+def patch_youtube_spider_fallback() -> None:
+    rel = f"{J}/api/SiteApi.java"
+    text = read(rel)
+    if "youtubeExtractorFallback" in text:
+        print(f"[newpipe] already patched {rel} (youtube fallback)")
+        return
+    pairs = [
+        (
+            "            if (site.getType() == 3) {\n"
+            "                playerContent = site.recent().spider().playerContent(flag, id, VodConfig.get().getFlags());\n"
+            "            } else {\n",
+            "            if (site.getType() == 3) {\n"
+            "                // fengmi.newpipe: 油管类 jar 蜘蛛被 YouTube 风控挡住时回退内置 NewPipe 提取器\n"
+            "                try {\n"
+            "                    playerContent = site.recent().spider().playerContent(flag, id, VodConfig.get().getFlags());\n"
+            "                } catch (Throwable e) {\n"
+            "                    Result youtube = youtubeExtractorFallback(site, key, flag, id, e);\n"
+            "                    if (youtube != null) return youtube;\n"
+            "                    if (e instanceof Exception) throw (Exception) e;\n"
+            "                    throw new IllegalStateException(e);\n"
+            "                }\n"
+            "            } else {\n",
+        ),
+        (
+            "    private static Result directDetail(String id, String target, String name, @StringRes int source) throws Exception {\n",
+            "    // fengmi.newpipe: 油管类站点（第三方 jar 蜘蛛）解析失败时回退内置 NewPipe 提取器\n"
+            "    private static Result youtubeExtractorFallback(Site site, String key, String flag, String id, Throwable error) {\n"
+            "        try {\n"
+            "            if (site == null || id == null) return null;\n"
+            "            String siteKey = String.valueOf(site.getKey());\n"
+            "            String siteName = String.valueOf(site.getName());\n"
+            "            String siteApi = String.valueOf(site.getApi());\n"
+            "            boolean youtubeSite = siteKey.toLowerCase().contains(\"youtube\")\n"
+            "                    || siteName.toLowerCase().contains(\"youtube\")\n"
+            "                    || siteApi.toLowerCase().contains(\"youtube\")\n"
+            "                    || siteName.contains(\"\\u6cb9\\u7ba1\");\n"
+            "            if (!youtubeSite) return null;\n"
+            "            String videoId = youtubeVideoId(id);\n"
+            "            if (videoId == null) return null;\n"
+            "            com.fongmi.android.tv.utils.ModDebugLog.w(\"YT\", \"spider fallback key=\" + siteKey + \" id=\" + id + \" err=\" + error);\n"
+            "            Result result = new Result();\n"
+            "            result.setUrl(\"https://www.youtube.com/watch?v=\" + videoId);\n"
+            "            result.setParse(0);\n"
+            "            result.setKey(key);\n"
+            "            result.setFlag(flag);\n"
+            "            result.setHeader(site.getHeader());\n"
+            "            result.setPlayUrl(site.getPlayUrl());\n"
+            "            return result;\n"
+            "        } catch (Throwable t) {\n"
+            "            return null;\n"
+            "        }\n"
+            "    }\n\n"
+            "    private static String youtubeVideoId(String id) {\n"
+            "        String value = id.trim();\n"
+            "        int at = value.indexOf('@');\n"
+            "        if (at > 0) value = value.substring(0, at);\n"
+            "        if (value.matches(\"[A-Za-z0-9_-]{11}\")) return value;\n"
+            "        int index = value.indexOf(\"v=\");\n"
+            "        if (index >= 0) {\n"
+            "            String rest = value.substring(index + 2);\n"
+            "            int amp = rest.indexOf('&');\n"
+            "            if (amp > 0) rest = rest.substring(0, amp);\n"
+            "            if (rest.matches(\"[A-Za-z0-9_-]{11}\")) return rest;\n"
+            "        }\n"
+            "        return null;\n"
+            "    }\n\n"
+            "    private static Result directDetail(String id, String target, String name, @StringRes int source) throws Exception {\n",
+        ),
+    ]
+    for old, new in pairs:
+        if text.count(old) != 1:
+            raise SystemExit(f"[newpipe] ERROR: anchor count {text.count(old)} in {rel}: {old[:70]!r}")
+        text = text.replace(old, new, 1)
+    write(rel, text)
+    print(f"[newpipe] patched {rel} (youtube fallback)")
+
+
 # ---------------------------------------------------------------- model/VideoViewModel.java
 def patch_video_view_model() -> None:
     rel = f"{J}/model/VideoViewModel.java"
@@ -520,6 +598,7 @@ def main() -> None:
     patch_module_ui()
     patch_module_dialog()
     patch_video_view_model()
+    patch_youtube_spider_fallback()
     patch_resources()
     patch_build()
     print("[newpipe] done")
