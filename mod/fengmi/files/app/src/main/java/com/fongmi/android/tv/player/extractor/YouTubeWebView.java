@@ -297,11 +297,13 @@ final class YouTubeWebView {
             String visitorData = minter.visitorData() == null ? "" : minter.visitorData();
             String clientVersion = minter.clientVersion() == null ? "" : minter.clientVersion();
             String apiKey = minter.apiKey() == null ? "" : minter.apiKey();
-            String cookie = minter.cookie() == null ? "" : minter.cookie();
+            String loginCookie = YouTubeLogin.cookie();
+            String cookie = loginCookie.isEmpty() ? (minter.cookie() == null ? "" : minter.cookie()) : loginCookie;
             if (clientVersion.isEmpty()) clientVersion = FALLBACK_CLIENT_VERSION;
             if (apiKey.isEmpty()) apiKey = FALLBACK_API_KEY;
             ModDebugLog.i(TAG, "innertube token=" + token.length() + " visitor=" + visitorData.length()
-                    + " cookie=" + cookie.length() + " ver=" + clientVersion + " ms=" + (SystemClock.elapsedRealtime() - started));
+                    + " cookie=" + cookie.length() + " login=" + !loginCookie.isEmpty() + " ver=" + clientVersion
+                    + " ms=" + (SystemClock.elapsedRealtime() - started));
             Data data = tryClient("web", "WEB", clientVersion, "1", UA, null, visitorData, token, apiKey, cookie, videoId, started);
             if (data != null) return data;
             JSONObject vr = new JSONObject();
