@@ -29,10 +29,10 @@ public final class SubtitleRestoreCoordinator {
             Sub durable = makeDurable(sub);
             SubtitleSource source = new SubtitleSource(
                     durable.getName(), durable.getUrl(), durable.getLang(),
-                    durable.getFormat(), history.getEpisodeUrl());
+                    durable.getFormat(), history.getEpisodeUrl(), episodeId(history.getEpisodeUrl()));
             Prefers.put(key(history.getKey()), App.gson().toJson(source));
             ModDebugLog.i(TAG, "remember name=" + durable.getName() + " lang=" + durable.getLang()
-                    + " fmt=" + durable.getFormat() + " url=" + durable.getUrl());
+                    + " fmt=" + durable.getFormat() + " ep=" + source.episodeId + " url=" + durable.getUrl());
         } catch (Throwable e) {
             ModDebugLog.w(TAG, "remember failed: " + e);
         }
@@ -49,11 +49,10 @@ public final class SubtitleRestoreCoordinator {
             if (TextUtils.isEmpty(json)) return null;
             SubtitleSource source = App.gson().fromJson(json, SubtitleSource.class);
             if (source == null || TextUtils.isEmpty(source.url)) return null;
-            String savedEpisode = source.episodeUrl == null ? "" : source.episodeUrl;
-            String currentEpisode = history.getEpisodeUrl();
-            if (!savedEpisode.isEmpty() && !currentEpisode.isEmpty()
-                    && !savedEpisode.equals(currentEpisode)) {
-                ModDebugLog.i(TAG, "restore skip: episode changed");
+            String savedId = !TextUtils.isEmpty(source.episodeId) ? source.episodeId : episodeId(source.episodeUrl);
+            String currentId = episodeId(history.getEpisodeUrl());
+            if (!savedId.isEmpty() && !currentId.isEmpty() && !savedId.equalsIgnoreCase(currentId)) {
+                ModDebugLog.i(TAG, "restore skip: episode changed saved=" + savedId + " cur=" + currentId);
                 return null;
             }
             if (!source.url.contains("://") && !new File(source.url).isFile()) {
@@ -96,6 +95,29 @@ public final class SubtitleRestoreCoordinator {
         }
     }
 
+    /**
+     * fengmi: 集的稳定标识。站点给的 episodeUrl 尾部常带每次解析都变的随机 token
+     * （如 Q~E01.mov__8f3a…+12da3df4a569+…），整串比较会把同一集判成「换了集」，
+     * 这里只取集 id 部分：去 + 之后的站点/视频参数，再去 __ 之后的名称哈希。
+     */
+    private static String episodeId(String url) {
+        if (TextUtils.isEmpty(url)) return "";
+        String value = url.trim();
+        if (value.startsWith("source://")) {
+            int index = value.indexOf("id=");
+            if (index >= 0) {
+                String rest = value.substring(index + 3);
+                int end = rest.indexOf('&');
+                return end >= 0 ? rest.substring(0, end) : rest;
+            }
+        }
+        int plus = value.indexOf('+');
+        if (plus > 0) value = value.substring(0, plus);
+        int sep = value.indexOf("__");
+        if (sep > 0) value = value.substring(0, sep);
+        return value;
+    }
+
     private static String key(String historyKey) {
         return PREFIX + digest(historyKey == null ? "" : historyKey);
     }
@@ -118,13 +140,15 @@ public final class SubtitleRestoreCoordinator {
         final String lang;
         final String format;
         final String episodeUrl;
+        final String episodeId;
 
-        SubtitleSource(String name, String url, String lang, String format, String episodeUrl) {
+        SubtitleSource(String name, String url, String lang, String format, String episodeUrl, String episodeId) {
             this.name = name;
             this.url = url;
             this.lang = lang;
             this.format = format;
             this.episodeUrl = episodeUrl;
+            this.episodeId = episodeId;
         }
     }
 }

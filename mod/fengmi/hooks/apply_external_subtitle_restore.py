@@ -5,12 +5,13 @@ import sys
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 MARK = "fengmi.external-subtitle-restore"
+ENGINE_MARK = "fengmi.external-subtitle-engine"
 
-def patch(path: Path, anchor: str, before: str, after: str, label: str) -> None:
+def patch(path: Path, anchor: str, before: str, after: str, label: str, mark: str = MARK) -> None:
     if not path.is_file():
         raise SystemExit(f"[fengmi] missing {label}: {path}")
     text = path.read_text(encoding="utf-8")
-    if MARK in text:
+    if mark in text:
         print(f"[fengmi] {label} already patched")
         return
     if text.count(anchor) != 1:
@@ -29,6 +30,16 @@ def main() -> None:
         }
 """
     patch(manager, manager_anchor, manager_insert, "", "PlayerManager.setSub")
+
+    engine_anchor = "        if (isEmpty() || PlayerEngineFactory.matches(engine, spec)) return;\n        restartCurrent();\n"
+    engine_insert = """        // fengmi.external-subtitle-engine: 切换解码（EXO/MPV）后引擎重建，重新选中已挂载的外挂字幕
+        try {
+            com.fongmi.android.tv.player.subtitle.ExternalSubtitleApplier.afterEngineSwitch(this);
+        } catch (Throwable ignored) {
+        }
+"""
+    if ENGINE_MARK not in manager.read_text(encoding="utf-8"):
+        patch(manager, engine_anchor, "", engine_insert, "PlayerManager.setEngine", mark=ENGINE_MARK)
 
     before = """        com.fongmi.android.tv.bean.Sub fengmiRestoreSub = null;
         // fengmi.external-subtitle-restore: restore the last external subtitle for this episode

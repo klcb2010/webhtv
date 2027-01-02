@@ -29,12 +29,17 @@ public final class ExternalSubtitleApplier {
     private static final String TAG = "ExtSub";
     private static final long[] DELAYS = {500L, 1500L, 3000L, 6000L, 10000L, 15000L};
     private static final long[] RESTORE_DELAYS = {600L, 1500L, 3000L, 6000L};
+    private static final long[] SWITCH_DELAYS = {500L, 1500L, 3000L, 6000L, 10000L};
+
+    /** 最近一次挂载/恢复的外挂字幕：切换解码后重新选中时用。 */
+    private static volatile Sub last;
 
     private ExternalSubtitleApplier() {
     }
 
     public static void apply(PlayerManager player, Sub sub, String source) {
         if (player == null || sub == null || sub.isEmpty()) return;
+        last = sub;
         ModDebugLog.i(TAG, "apply src=" + source + " name=" + sub.getName() + " lang=" + sub.getLang()
                 + " fmt=" + sub.getFormat() + " url=" + sub.getUrl());
         try {
@@ -52,10 +57,27 @@ public final class ExternalSubtitleApplier {
      */
     public static void selectLater(PlayerManager player, Sub sub, String source) {
         if (player == null || sub == null || sub.isEmpty()) return;
+        last = sub;
         ModDebugLog.i(TAG, "selectLater src=" + source + " name=" + sub.getName() + " url=" + sub.getUrl());
         for (long delay : RESTORE_DELAYS) {
             final long at = delay;
             App.post(() -> select(player, sub, source, at), delay);
+        }
+    }
+
+    /**
+     * fengmi: 切换解码（EXO ↔ MPV）后引擎重建，外挂字幕虽然还在 spec.subs 里，
+     * 但新引擎默认会选中内嵌轨（或没选中任何轨），表现为「已下载的字幕消失」。
+     * 这里把最近一次挂载/恢复的外挂字幕延时重新选中。
+     */
+    public static void afterEngineSwitch(PlayerManager player) {
+        Sub sub = last;
+        if (player == null) return;
+        ModDebugLog.i(TAG, "engineSwitch reschedule has=" + (sub != null));
+        if (sub == null || sub.isEmpty()) return;
+        for (long delay : SWITCH_DELAYS) {
+            final long at = delay;
+            App.post(() -> select(player, sub, "decode", at), delay);
         }
     }
 
