@@ -282,11 +282,27 @@ final class YouTubeWebView {
             return;
         }
         handler.postDelayed(poll[0], FIRST_DELAY_MS);
+        handler.postDelayed(cleanup, PAGE_TIMEOUT_MS + 1500L);
     }
 
     // ---------------------------------------------------------------- 路线 2：poToken + innertube player
+    private static final String VR_UA = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 3 Build/SQ3A.220605.009.A1) gzip";
+
     private static Data loadInnertube(String videoId, long started) {
         try {
+            String loginCookie = YouTubeLogin.cookie();
+            if (!loginCookie.isEmpty()) {
+                // 已登录：优先用账号 Cookie（跳过匿名 poToken，避免 visitorData 与 Cookie 不一致）
+                String[] cfg = fetchYtcfg(loginCookie);
+                String visitorData = cfg == null ? "" : cfg[0];
+                String clientVersion = cfg == null || cfg[1].isEmpty() ? FALLBACK_CLIENT_VERSION : cfg[1];
+                String apiKey = cfg == null || cfg[2].isEmpty() ? FALLBACK_API_KEY : cfg[2];
+                ModDebugLog.i(TAG, "innertube login cookie=" + loginCookie.length() + " visitor=" + visitorData.length()
+                        + " ver=" + clientVersion + " ms=" + (SystemClock.elapsedRealtime() - started));
+                Data data = tryClient("web-login", "WEB", clientVersion, "1", UA, null, visitorData, null, apiKey, loginCookie, videoId, started);
+                if (data != null) return data;
+                return tryClient("android_vr-login", "ANDROID_VR", "1.60.19", "28", VR_UA, vrContext(), visitorData, null, apiKey, loginCookie, videoId, started);
+            }
             PoTokenWebViewMinter minter = new PoTokenWebViewMinter(OkHttp.client());
             byte[] bytes = minter.poToken(videoId);
             String token = minter.tokenText();
@@ -297,27 +313,60 @@ final class YouTubeWebView {
             String visitorData = minter.visitorData() == null ? "" : minter.visitorData();
             String clientVersion = minter.clientVersion() == null ? "" : minter.clientVersion();
             String apiKey = minter.apiKey() == null ? "" : minter.apiKey();
-            String loginCookie = YouTubeLogin.cookie();
-            String cookie = loginCookie.isEmpty() ? (minter.cookie() == null ? "" : minter.cookie()) : loginCookie;
+            String cookie = minter.cookie() == null ? "" : minter.cookie();
             if (clientVersion.isEmpty()) clientVersion = FALLBACK_CLIENT_VERSION;
             if (apiKey.isEmpty()) apiKey = FALLBACK_API_KEY;
             ModDebugLog.i(TAG, "innertube token=" + token.length() + " visitor=" + visitorData.length()
-                    + " cookie=" + cookie.length() + " login=" + !loginCookie.isEmpty() + " ver=" + clientVersion
+                    + " cookie=" + cookie.length() + " login=false ver=" + clientVersion
                     + " ms=" + (SystemClock.elapsedRealtime() - started));
             Data data = tryClient("web", "WEB", clientVersion, "1", UA, null, visitorData, token, apiKey, cookie, videoId, started);
             if (data != null) return data;
+            return tryClient("android_vr", "ANDROID_VR", "1.60.19", "28", VR_UA, vrContext(), visitorData, token, apiKey, cookie, videoId, started);
+        } catch (Throwable t) {
+            ModDebugLog.w(TAG, "innertube failed ms=" + (SystemClock.elapsedRealtime() - started) + " " + t);
+            return null;
+        }
+    }
+
+    private static JSONObject vrContext() {
+        try {
             JSONObject vr = new JSONObject();
             vr.put("deviceMake", "Oculus");
             vr.put("deviceModel", "Quest 3");
             vr.put("androidSdkVersion", 32);
             vr.put("osName", "Android");
             vr.put("osVersion", "12");
-            return tryClient("android_vr", "ANDROID_VR", "1.60.19", "28",
-                    "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 3 Build/SQ3A.220605.009.A1) gzip",
-                    vr, visitorData, token, apiKey, cookie, videoId, started);
+            return vr;
         } catch (Throwable t) {
-            ModDebugLog.w(TAG, "innertube failed ms=" + (SystemClock.elapsedRealtime() - started) + " " + t);
             return null;
+        }
+    }
+
+    /** 用 Cookie 抓 youtube 首页 ytcfg，取 [VISITOR_DATA, INNERTUBE_CLIENT_VERSION, INNERTUBE_API_KEY]。 */
+    private static String[] fetchYtcfg(String cookie) {
+        try {
+            Request request = new Request.Builder().url("https://www.youtube.com/")
+                    .header("User-Agent", UA)
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .header("Cookie", cookie)
+                    .build();
+            try (Response response = OkHttp.client(15000L).newCall(request).execute()) {
+                if (!response.isSuccessful() || response.body() == null) return null;
+                String html = response.body().string();
+                return new String[]{match(html, "\"VISITOR_DATA\":\"(.*?)\""), match(html, "\"INNERTUBE_CLIENT_VERSION\":\"(.*?)\""), match(html, "\"INNERTUBE_API_KEY\":\"(.*?)\"" )};
+            }
+        } catch (Throwable t) {
+            ModDebugLog.w(TAG, "ytcfg fetch failed " + t);
+            return null;
+        }
+    }
+
+    private static String match(String text, String regex) {
+        try {
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(regex).matcher(text);
+            return matcher.find() ? matcher.group(1) : "";
+        } catch (Throwable t) {
+            return "";
         }
     }
 
@@ -342,7 +391,7 @@ final class YouTubeWebView {
             body.put("videoId", videoId);
             body.put("contentCheckOk", true);
             body.put("racyCheckOk", true);
-            body.put("serviceIntegrityDimensions", new JSONObject().put("poToken", token));
+            if (token != null && !token.isEmpty()) body.put("serviceIntegrityDimensions", new JSONObject().put("poToken", token));
             Request.Builder builder = new Request.Builder()
                     .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false&key=" + apiKey)
                     .header("User-Agent", userAgent)
