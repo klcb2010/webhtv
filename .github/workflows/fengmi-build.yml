@@ -291,6 +291,7 @@ jobs:
               print("bundled", mid, a["name"], os.path.getsize(out))
           bundled = sorted(os.listdir("app/src/main/assets/fengmi_modules"))
           assert any(n.startswith("mpv-") for n in bundled), "mpv module not bundled"
+          assert any(n.startswith("newpipe-") for n in bundled), "newpipe module not bundled"
           print("bundled modules:", bundled)
           PY
 
