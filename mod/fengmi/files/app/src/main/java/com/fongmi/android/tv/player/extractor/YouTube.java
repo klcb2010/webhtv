@@ -1,8 +1,10 @@
 package com.fongmi.android.tv.player.extractor;
 
 import android.net.Uri;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Base64;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.MimeTypes;
@@ -15,6 +17,7 @@ import com.fongmi.android.tv.bean.Url;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.exception.ExtractException;
 import com.fongmi.android.tv.setting.OutputSetting;
+import com.fongmi.android.tv.utils.ModDebugLog;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.runtime.NewPipeRuntime;
 import com.github.catvod.runtime.NewPipeRuntime.Audio;
@@ -78,19 +81,49 @@ public class YouTube implements Source.Extractor {
 
     @Override
     public String fetch(Result result) throws Exception {
-        Media info = NewPipeRuntime.get().extract(result.getUrl().v());
-        Playback playback = resolve(info, false);
-        List<Sub> subtitles = getSubtitles(info);
-        Vod vod = convert(info).trans();
-        if (playback.qualities() == null) result.setUrl(playback.url());
-        result.useYouTubeSource(playback.sabr(), playback.qualities());
-        result.setSubs(subtitles);
-        result.setList(List.of(vod));
-        return playback.url();
+        // fengmi.newpipe: 诊断日志（仅调试日志开启时写入 mod.log）
+        String url = result.getUrl().v();
+        long started = SystemClock.elapsedRealtime();
+        try {
+            Media info = NewPipeRuntime.get().extract(url);
+            ModDebugLog.i("YT", "extract url=" + shortUrl(url) + " ms=" + (SystemClock.elapsedRealtime() - started)
+                    + " id=" + info.id() + " live=" + (info.live() == null ? "-" : info.live().isEmpty() ? "empty" : "url")
+                    + " prog=" + (info.progressive() == null ? "-" : info.progressive().height())
+                    + " v=" + info.videos().size() + " a=" + info.audios().size() + " sabr=" + info.streams().size() + " sub=" + info.subtitles().size());
+            Playback playback = resolve(info, false);
+            List<Sub> subtitles = getSubtitles(info);
+            Vod vod = convert(info).trans();
+            if (playback.qualities() == null) result.setUrl(playback.url());
+            result.useYouTubeSource(playback.sabr(), playback.qualities());
+            result.setSubs(subtitles);
+            result.setList(List.of(vod));
+            ModDebugLog.i("YT", "resolve ok sabr=" + (playback.sabr() != null) + " url=" + shortUrl(playback.url()));
+            return playback.url();
+        } catch (Exception e) {
+            ModDebugLog.w("YT", "fetch failed url=" + shortUrl(url) + " ms=" + (SystemClock.elapsedRealtime() - started) + " " + e + " | " + trace(e));
+            throw e;
+        }
+    }
+
+    private static String shortUrl(String url) {
+        if (url == null) return "null";
+        int comma = url.indexOf(";base64,");
+        if (comma >= 0) return url.substring(0, comma + 8) + "...(" + url.length() + ")";
+        return url.length() <= 160 ? url : url.substring(0, 160) + "...(" + url.length() + ")";
+    }
+
+    private static String trace(Throwable e) {
+        try {
+            String stack = Log.getStackTraceString(e);
+            return stack.length() <= 1500 ? stack : stack.substring(0, 1500);
+        } catch (Throwable t) {
+            return String.valueOf(t);
+        }
     }
 
     private Playback resolve(Media info, boolean offerQualities) throws Exception {
         if (info.live() != null) {
+            ModDebugLog.i("YT", "resolve live");
             if (info.live().isEmpty()) throw new ExtractException(ResUtil.getString(R.string.error_play_url));
             return new Playback(info.live(), null);
         }
@@ -101,6 +134,7 @@ public class YouTube implements Source.Extractor {
         if (progressive != null) return progressivePlayback(info, progressive, offerQualities);
         SabrSource sabr = getSabr(info, getVideoSupport(info), 0);
         if (sabr != null) return new Playback(getSabrMpd(sabr), sabr);
+        ModDebugLog.w("YT", "resolve no stream v=" + video.size() + " a=" + audio.size() + " sabr=" + info.streams().size());
         if (audio.isEmpty() && video.isEmpty()) throw new ExtractException(ResUtil.getString(R.string.error_play_url));
         return new Playback(getMpd(info.duration(), video, audio, null), null);
     }
@@ -154,15 +188,46 @@ public class YouTube implements Source.Extractor {
 
     @Nullable
     private SabrSource getSabr(Media info, @Nullable YouTubeFormats support, int directHeight) {
-        if (support == null) return null;
+        if (support == null) {
+            ModDebugLog.i("YT", "sabr skip: no stream support");
+            return null;
+        }
         SabrSource selected = null;
         for (Sabr sabr : info.streams()) {
             List<Audio> audios = selectAudios(sabr);
-            if (audios.isEmpty()) continue;
+            if (audios.isEmpty()) {
+                ModDebugLog.i("YT", "sabr audios unusable raw=" + sabr.audios().size() + (sabr.audios().isEmpty() ? "" : " first=" + audioInfo(sabr.audios().get(0))));
+                continue;
+            }
             List<Video> videos = selectVideos(sabr, support, directHeight);
-            if (!videos.isEmpty() && (selected == null || VIDEO_QUALITY.compare(videos.get(0), selected.video()) < 0)) selected = new SabrSource(info.id(), info.duration(), audios, videos, sabr.factory());
+            if (videos.isEmpty()) {
+                ModDebugLog.i("YT", "sabr videos unusable raw=" + sabr.videos().size() + (sabr.videos().isEmpty() ? "" : " first=" + videoInfo(sabr.videos().get(0)) + " supported=" + supportedCount(sabr, support)));
+                continue;
+            }
+            if (selected == null || VIDEO_QUALITY.compare(videos.get(0), selected.video()) < 0) selected = new SabrSource(info.id(), info.duration(), audios, videos, sabr.factory());
         }
         return selected;
+    }
+
+    private String audioInfo(Audio audio) {
+        Track track = audio.track();
+        return track.codec() + "/" + track.mimeType() + "/br=" + track.bitrate() + "/role=" + audio.role() + "/locale=" + audio.locale();
+    }
+
+    private String videoInfo(Video video) {
+        Track track = video.track();
+        return track.codec() + "/" + track.mimeType() + "/br=" + track.bitrate() + "/" + video.width() + "x" + video.height() + "/fps=" + video.framerate() + "/hdr=" + video.hdr() + "/tf=" + video.transfer();
+    }
+
+    private int supportedCount(Sabr sabr, YouTubeFormats support) {
+        int count = 0;
+        for (Video video : sabr.videos()) {
+            try {
+                if (support.supports(video)) count++;
+            } catch (Throwable ignored) {
+            }
+        }
+        return count;
     }
 
     @Nullable

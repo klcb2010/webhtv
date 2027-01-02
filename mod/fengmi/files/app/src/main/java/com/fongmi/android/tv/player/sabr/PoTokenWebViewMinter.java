@@ -6,6 +6,7 @@ import android.util.Base64;
 import android.util.Log;
 
 import com.fongmi.android.tv.player.extractor.SabrSource;
+import com.fongmi.android.tv.utils.ModDebugLog;
 import com.github.catvod.runtime.NewPipeRuntime;
 
 import org.json.JSONException;
@@ -61,13 +62,16 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
         try {
             byte[] token = mintExclusively(videoId, startedAt + SabrSource.TOKEN_MINT_TIMEOUT_MS);
             Log.i("TV-Playback", "event=poTokenMint result=success bytes=" + token.length + mintTiming(startedAt, offsetMinutes));
+            ModDebugLog.i("YT", "poToken success bytes=" + token.length + " ms=" + (SystemClock.elapsedRealtime() - startedAt));
             return token;
         } catch (IOException | RuntimeException e) {
             Log.w("TV-Playback", "event=poTokenMint result=failure" + mintTiming(startedAt, offsetMinutes) + " error=" + e.getMessage());
+            ModDebugLog.w("YT", "poToken failure ms=" + (SystemClock.elapsedRealtime() - startedAt) + " " + e);
             throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             Log.w("TV-Playback", "event=poTokenMint result=failure" + mintTiming(startedAt, offsetMinutes) + " error=interrupted");
+            ModDebugLog.w("YT", "poToken interrupted");
             throw new IOException("PO token: interrupted", e);
         }
     }

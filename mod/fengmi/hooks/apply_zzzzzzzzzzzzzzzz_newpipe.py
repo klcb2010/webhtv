@@ -282,6 +282,35 @@ def patch_module_view_model() -> None:
     ])
 
 
+# ---------------------------------------------------------------- utils/RuntimeInstaller.java
+def patch_runtime_installer() -> None:
+    rel = f"{J}/utils/RuntimeInstaller.java"
+    patch(rel, [
+        (
+            "        long version = prefs.getLong(INSTALL_VERSION, 0);\n",
+            "        long version = readInstallVersion();\n",
+        ),
+        (
+            "        long version = Prefers.getPrefers().getLong(INSTALL_VERSION, 0);\n",
+            "        long version = readInstallVersion();\n",
+        ),
+        (
+            "    private static void resumeConfirmation(Activity activity, boolean requested) {\n",
+            "    // fengmi.newpipe: runtimeInstallVersion 可能被旧备份/恢复写成 int，直接 getLong 会抛 ClassCastException\n"
+            "    private static long readInstallVersion() {\n"
+            "        try {\n"
+            "            return Prefers.getPrefers().getLong(INSTALL_VERSION, 0);\n"
+            "        } catch (ClassCastException e) {\n"
+            "            Object value = Prefers.getPrefers().getAll().get(INSTALL_VERSION);\n"
+            "            return value instanceof Number ? ((Number) value).longValue() : 0;\n"
+            "        }\n"
+            "    }\n"
+            "\n"
+            "    private static void resumeConfirmation(Activity activity, boolean requested) {\n",
+        ),
+    ])
+
+
 # ---------------------------------------------------------------- utils/ApkCache.java
 def patch_apk_cache() -> None:
     rel = f"{J}/utils/ApkCache.java"
@@ -364,6 +393,26 @@ def patch_module_ui() -> None:
         end += 2
         write(rel, text[:end] + "\n" + include + text[end:])
         print(f"[newpipe] patched {rel}")
+
+
+# ---------------------------------------------------------------- ui/dialog/ModuleDialog.java
+def patch_module_dialog() -> None:
+    rel = f"{J}/ui/dialog/ModuleDialog.java"
+    patch(rel, [
+        (
+            "        model = ModuleViewModel.get(requireActivity(), index == 0 ? RuntimeModule.BDJ : RuntimeModule.values()[index - 1]);\n",
+            "        // fengmi.newpipe: index 来自模块列表页的固定展示顺序，不能再用 RuntimeModule.values()[index - 1]\n"
+            "        model = ModuleViewModel.get(requireActivity(), switch (index) {\n"
+            "            case 0 -> RuntimeModule.BDJ;\n"
+            "            case 1 -> RuntimeModule.PYTHON;\n"
+            "            case 2 -> RuntimeModule.NODEJS;\n"
+            "            case 3 -> RuntimeModule.QUICKJS;\n"
+            "            case 4 -> RuntimeModule.THUNDER;\n"
+            "            case 5 -> RuntimeModule.MPV;\n"
+            "            default -> RuntimeModule.NEWPIPE;\n"
+            "        });\n",
+        ),
+    ])
 
 
 # ---------------------------------------------------------------- strings + manifest
@@ -451,9 +500,11 @@ def main() -> None:
     patch_engine_factory()
     patch_player_manager()
     patch_module_view_model()
+    patch_runtime_installer()
     patch_apk_cache()
     patch_runtime_receiver()
     patch_module_ui()
+    patch_module_dialog()
     patch_resources()
     patch_build()
     print("[newpipe] done")

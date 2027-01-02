@@ -10,6 +10,7 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.datasource.DataSourceException;
 
 import com.fongmi.android.tv.player.extractor.SabrSource;
+import com.fongmi.android.tv.utils.ModDebugLog;
 import com.github.catvod.runtime.NewPipeRuntime;
 import com.github.catvod.runtime.NewPipeRuntime.Segment;
 import com.github.catvod.runtime.NewPipeRuntime.Session;
@@ -100,8 +101,13 @@ public final class SabrLoader {
         } catch (VerificationException e) {
             if (isCached(target)) return;
             verificationError = new DataSourceException(e, e.isRequired() ? PlaybackException.ERROR_CODE_IO_NO_PERMISSION : PlaybackException.ERROR_CODE_TIMEOUT);
+            ModDebugLog.w("YT", "sabr verification required=" + e.isRequired() + " track=" + track.format.id() + "/" + sequence);
             throw verificationError;
+        } catch (IOException e) {
+            ModDebugLog.w("YT", "sabr load failed track=" + track.format.id() + "/" + sequence + " pos=" + position + " " + e);
+            throw e;
         }
+        ModDebugLog.w("YT", "sabr segment missing track=" + track.format.id() + "/" + sequence);
         throw new IOException("Missing SABR segment " + track.format.id() + "/" + sequence);
     }
 
@@ -123,8 +129,10 @@ public final class SabrLoader {
         if (playbackSession != null && playbackSession.audio == audio && playbackSession.video == video) return playbackSession;
         try {
             Session session = source.factory().open(calls, source.audios().get(audio.index), source.videos().get(video.index), tokenMinter);
+            ModDebugLog.i("YT", "sabr session open video=" + video.format.id() + " audio=" + audio.format.id());
             return playbackSession = new PlaybackSession(audio, video, session);
         } catch (IllegalArgumentException e) {
+            ModDebugLog.w("YT", "sabr session invalid: " + e);
             throw ParserException.createForMalformedContainer("Invalid SABR configuration", e);
         }
     }
