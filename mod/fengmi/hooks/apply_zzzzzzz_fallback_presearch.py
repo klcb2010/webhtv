@@ -89,6 +89,9 @@ def main() -> None:
         policy,
         "    private void fallbackToNextLineOrSource() {\n"
         "        if (!host.isSiteChangeable()) return;\n",
+        "    private void fallbackToNextLineOrSource() { // " + MARK + ": preserve default call sites\n"
+        "        fallbackToNextLineOrSource(false);\n"
+        "    }\n\n"
         "    private void fallbackToNextLineOrSource(boolean allowPush) {\n"
         "        if (!host.isSiteChangeable() && !allowPush) return; // " + MARK + "\n"
         "        if (state.isAutoFallback() && state.hasSources()) {\n"
