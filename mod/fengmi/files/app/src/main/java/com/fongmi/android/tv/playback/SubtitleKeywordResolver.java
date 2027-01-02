@@ -43,6 +43,8 @@ public final class SubtitleKeywordResolver {
     private static final Pattern BRACKET_PREFIX = Pattern.compile("^[\\[【（(][^\\]】）)]{0,12}[\\]】）)]\\s*");
     private static final Pattern YEAR_SUFFIX = Pattern.compile("\\s*[\\[【（(]?(19|20)\\d{2}[\\]】）)]?\\s*$");
     private static final Pattern LATIN = Pattern.compile("[A-Za-z]");
+    /** 拆字用的分隔符：半角/全角竖线、制表竖线、U+4E28「丨」等（拆字里当分隔符用） */
+    private static final Pattern SPLIT_BAR = Pattern.compile("[|｜丨│┃∣¦]+");
     private static final Pattern PURE_YEAR = Pattern.compile("^(19|20)\\d{2}$");
     private static final Pattern URL_PREFIX = Pattern.compile(
             "(?i)^(https?://)?(?:[\\w-]+\\.)+[\\w-]{2,}(?::\\d+)?(/\\S*)?$");
@@ -85,7 +87,8 @@ public final class SubtitleKeywordResolver {
 
         String firstOther = "";
         for (String text : texts) {
-            for (String segment : text.split("[/\\\\|]")) {
+            if (text.contains("://")) continue; // 纯网盘链接，没有片名信息
+            for (String segment : text.split("[/\\\\|｜丨│┃∣¦]")) {
                 String cleaned = prepare(segment);
                 if (cleaned.isEmpty() || isSharePlaceholder(cleaned)) continue;
                 String cjk = cjkName(cleaned);
@@ -99,7 +102,7 @@ public final class SubtitleKeywordResolver {
 
     /** 中文片名：去掉噪声词后的第一段中文；拆字（单字用 | 空格分隔）和单字不算。 */
     private static String cjkName(String text) {
-        String source = NOISE_CJK.matcher(text).replaceAll(" ").trim();
+        String source = NOISE_CJK.matcher(SPLIT_BAR.matcher(text).replaceAll(" ")).replaceAll(" ").trim();
         if (source.isEmpty()) return "";
         if (looksSplitCjk(source)) return "";
         // 纯中文的干净标题整串保留（如 蜘蛛侠：英雄无归），不要被「：」截断
@@ -123,9 +126,10 @@ public final class SubtitleKeywordResolver {
      */
     private static String englishName(String text) {
         List<String> words = new ArrayList<>();
-        for (String token : text.split("[.。_\\s|\\-–—]+")) {
+        for (String token : text.split("[.。_\\s|｜丨│┃∣¦\\-–—]+")) {
             String t = token.replace("(", "").replace(")", "").replace("（", "").replace("）", "")
-                    .replace("[", "").replace("]", "").replace("【", "").replace("】", "").trim();
+                    .replace("[", "").replace("]", "").replace("【", "").replace("】", "")
+                    .replace(":", "").replace("：", "").trim();
             if (t.isEmpty()) continue;
             if (CJK_RUN.matcher(t).find()) continue;
             if (EPISODE.matcher(t).matches()) continue;
@@ -177,7 +181,7 @@ public final class SubtitleKeywordResolver {
     /** 拆字：中文是单个字用 | 或空格隔开（如 A|奥|白|勺|日|西(1)、奥 德 赛）。 */
     private static boolean looksSplitCjk(String value) {
         if (TextUtils.isEmpty(value)) return false;
-        String[] parts = value.split("[|\\s]+");
+        String[] parts = value.split("[|｜丨│┃∣¦\\s]+");
         int singles = 0;
         int multi = 0;
         for (String p : parts) {
@@ -233,6 +237,17 @@ public final class SubtitleKeywordResolver {
     private static String stripUrlPrefix(String value) {
         if (value == null || value.isEmpty()) return "";
         String t = value.trim();
+        // https://pan.quark.cn/s/xxx：<标题> / https://pan.baidu.com/s/xxx?pwd= 这种
+        if (t.startsWith("http://") || t.startsWith("https://")) {
+            int end = t.length();
+            for (char c : new char[]{'：', ' ', '\t', '\n', '，', '、'}) {
+                int i = t.indexOf(c);
+                if (i > 0 && i < end) end = i;
+            }
+            String rest = end < t.length() ? t.substring(end).trim() : "";
+            while (!rest.isEmpty() && (rest.charAt(0) == '：' || rest.charAt(0) == ':')) rest = rest.substring(1).trim();
+            return rest;
+        }
         int idx = Math.max(t.indexOf('：'), t.indexOf(':'));
         if (idx > 0 && idx <= 90) {
             String head = t.substring(0, idx).trim();
