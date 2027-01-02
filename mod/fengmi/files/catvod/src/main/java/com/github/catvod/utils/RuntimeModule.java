@@ -1,6 +1,5 @@
 package com.github.catvod.utils;
 
-import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -42,12 +41,7 @@ public enum RuntimeModule {
     THUNDER("thunder", "Thunder", "libxl_thunder_sdk.so"),
     MPV("mpv", "MPV", "libplayer.so"),
     BDJ("bdj", "BD-J", ""),
-    OCR("ocr", "OCR", "libmlkit_google_ocr_pipeline.so"),
-    SILERO("silero", "Silero", "libonnxruntime4j_jni.so"),
     NEWPIPE("newpipe", "NewPipe", "");
-
-    private static final String OCR_MODEL_PREFIX = "assets/mlkit-google-ocr-models/";
-    private static final List<String> SILERO_ASSETS = List.of("assets/speech/silero.onnx", "assets/speech/LICENSE.txt");
 
     public final String id;
     public final String title;
@@ -87,8 +81,6 @@ public enum RuntimeModule {
             case THUNDER -> "catvod-thunder-plugin-v1";
             case MPV -> "mpv-jni-ffmpeg-shared-v1";
             case BDJ -> "libbluray-1.4.1-openjdk8-zero-v1";
-            case OCR -> "subtitle-ocr-mlkit-v1";
-            case SILERO -> "speech-silero-v1";
             case NEWPIPE -> "youtube-newpipe-v2";
         };
     }
@@ -101,12 +93,6 @@ public enum RuntimeModule {
     public long getVersionCode() throws IOException {
         PackageInfo info = getInstalledInfo();
         return info == null ? 0 : versionCode(info);
-    }
-
-    public boolean supportsKoreanOcr() throws IOException {
-        if (this != OCR) return false;
-        PackageInfo info = getInstalledInfo();
-        return info != null && info.applicationInfo != null && info.applicationInfo.metaData != null && info.applicationInfo.metaData.getBoolean("com.fongmi.ocr.KOREAN");
     }
 
     private synchronized PackageInfo getInstalledInfo() throws IOException {
@@ -163,20 +149,9 @@ public enum RuntimeModule {
             case NODEJS -> "com.fongmi.nodejs.RuntimeEntry";
             case QUICKJS -> "com.fongmi.quickjs.RuntimeEntry";
             case THUNDER -> "com.xunlei.downloadlib.RuntimeEntry";
-            case OCR -> "com.fongmi.ocr.RuntimeEntry";
-            case SILERO -> "com.fongmi.silero.RuntimeEntry";
             case NEWPIPE -> "com.fongmi.newpipe.RuntimeEntry";
             default -> "";
         };
-    }
-
-    public synchronized Context getPackageContext() throws IOException, PackageManager.NameNotFoundException {
-        require();
-        External state = external();
-        Metadata metadata = state.loadedMetadata != null ? state.loadedMetadata : getMetadata();
-        Context context = Runtime.context().createPackageContext(getPackageName(), 0);
-        if (!metadata.info.applicationInfo.sourceDir.equals(context.getApplicationInfo().sourceDir)) throw new IOException(title + " module changed; restart the app");
-        return context;
     }
 
     public static ClassLoader getSpiderClassLoader() {
@@ -273,25 +248,15 @@ public enum RuntimeModule {
     private void prepare(Metadata metadata) throws IOException {
         if (this != PYTHON) return;
         File directory = directory(metadata);
-        List<Payload> assets = metadata.files.stream().filter(payload -> payload.path.startsWith("assets/") && !isAssetReady(directory, payload)).toList();
-        if (assets.isEmpty()) return;
-        External state = external();
-        if (state.loadedMetadata == metadata && state.assets != null) {
-            extractAssets(state.assets, directory, assets);
-        } else {
-            try (ZipFile apk = new ZipFile(metadata.info.applicationInfo.sourceDir)) {
-                extractAssets(apk, directory, assets);
+        List<Payload> assets = metadata.files.stream().filter(payload -> payload.path.startsWith("assets/")).toList();
+        if (assets.stream().allMatch(payload -> assetFile(directory, payload).isFile())) return;
+        try (ZipFile apk = new ZipFile(metadata.info.applicationInfo.sourceDir)) {
+            for (Payload payload : assets) {
+                File file = assetFile(directory, payload);
+                if (file.isFile()) continue;
+                extract(apk, file, payload);
             }
         }
-    }
-
-    private static boolean isAssetReady(File directory, Payload payload) {
-        File file = assetFile(directory, payload);
-        return file.isFile() && file.length() == payload.size;
-    }
-
-    private void extractAssets(ZipFile apk, File directory, List<Payload> assets) throws IOException {
-        for (Payload payload : assets) extract(apk, assetFile(directory, payload), payload);
     }
 
     private void pinAssets(Metadata metadata) throws IOException {
@@ -313,7 +278,6 @@ public enum RuntimeModule {
 
     private void extract(ZipFile apk, File file, Payload payload) throws IOException {
         ZipEntry entry = getAssetEntry(apk, payload.path);
-        if (entry.getSize() != payload.size) throw new IOException("Invalid Python asset size for " + payload.path);
         File directory = file.getParentFile();
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Unable to create runtime directory");
         File temporary = File.createTempFile("payload-", ".tmp", directory);
@@ -479,7 +443,7 @@ public enum RuntimeModule {
         if (this == NEWPIPE) verifyDex(apk);
         String hostCppSha256 = this == MPV ? readHostCppSha256(json.getJSONObject("hostLibraries")) : null;
         String digest = hash(new ByteArrayInputStream(bytes));
-        if (this == BDJ || this == OCR || this == SILERO) verifyPayloadSizes(apk, files);
+        if (this == BDJ) verifyPayloadSizes(apk, files);
         return new Metadata(info, abi, digest, List.copyOf(files), hostCppSha256);
     }
 
@@ -547,14 +511,14 @@ public enum RuntimeModule {
     }
 
     private List<Payload> readPayloads(JSONObject json, String abi) throws IOException, JSONException {
+        var files = new ArrayList<Payload>();
+        Payload primary = new Payload(json.getString(this == BDJ ? "archive" : "library"), json.getString("sha256"), json.getLong("size"));
         JSONArray entries = json.optJSONArray("files");
         if (entries == null) throw new IOException("Runtime payload list is missing");
         if (this == NEWPIPE) {
             if (entries.length() != 0 || json.has("library") || json.has("archive") || json.has("sha256") || json.has("size")) throw new IOException("Invalid NewPipe payload metadata");
             return List.of();
         }
-        var files = new ArrayList<Payload>();
-        Payload primary = new Payload(json.getString(this == BDJ ? "archive" : "library"), json.getString("sha256"), json.getLong("size"));
         for (int i = 0; i < entries.length(); i++) {
             JSONObject item = entries.getJSONObject(i);
             files.add(new Payload(item.getString("path"), item.getString("sha256"), item.getLong("size")));
@@ -581,14 +545,11 @@ public enum RuntimeModule {
             if (!payload.path.startsWith(prefix) || !Arrays.asList(libraries()).contains(payload.path.substring(prefix.length()))) throw new IOException("Invalid runtime library path");
         } else if (this == BDJ) {
             if (!"assets/bdj/runtime.zip".equals(payload.path)) throw new IOException("Invalid BD-J archive path");
-        } else if (this == SILERO) {
-            if (!SILERO_ASSETS.contains(payload.path)) throw new IOException("Invalid speech detection asset");
         } else {
             String prefix = switch (this) {
                 case PYTHON -> "assets/chaquopy/";
                 case QUICKJS -> "assets/js/";
                 case NODEJS -> "assets/nodejs/";
-                case OCR -> OCR_MODEL_PREFIX;
                 default -> "";
             };
             if (prefix.isEmpty() || !payload.path.startsWith(prefix) || payload.path.contains("..") || payload.path.contains("\\") || payload.path.contains("//") || payload.path.endsWith("/")) throw new IOException("Invalid runtime asset path");
@@ -600,8 +561,6 @@ public enum RuntimeModule {
         if (this == PYTHON) for (String name : List.of("app.imy", "build.json", "bootstrap.imy", "stdlib-common.imy", "stdlib-" + abi + ".imy", "requirements-common.imy", "requirements-" + abi + ".imy", "cacert.pem")) if (!paths.contains("assets/chaquopy/" + name)) throw new IOException("Python asset is missing: " + name);
         if (this == QUICKJS) for (String name : List.of("net.js", "spider.js")) if (!paths.contains("assets/js/lib/" + name)) throw new IOException("QuickJS asset is missing: " + name);
         if (this == NODEJS && !paths.contains("assets/nodejs/bootstrap.js")) throw new IOException("Node.js bootstrap is missing");
-        if (this == OCR && paths.stream().noneMatch(path -> path.startsWith(OCR_MODEL_PREFIX))) throw new IOException("OCR models are missing");
-        if (this == SILERO && !paths.containsAll(SILERO_ASSETS)) throw new IOException("Speech detection assets are missing");
     }
 
     private static final class PluginLoader extends DexClassLoader {
@@ -616,35 +575,18 @@ public enum RuntimeModule {
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
             RuntimeModule owner = moduleForClass(name);
-            if (ownsClass(name, owner)) return loadLocalClass(name, resolve);
-            if (module == OCR && (name.startsWith("com.google.") || name.startsWith("androidx."))) {
-                try {
-                    return loadLocalClass(name, resolve);
-                } catch (ClassNotFoundException e) {
-                    return super.loadClass(name, resolve);
-                }
+            boolean owned = owner == module || name.startsWith("j$.") || name.startsWith("com.android.tools.r8.") || module == PYTHON && name.startsWith("kotlin.") || module == NODEJS && name.startsWith("fi.iki.elonen.") || module == QUICKJS && name.startsWith("org.jsoup.") || ownsNewPipe(name);
+            if (!owned) return owner == null ? super.loadClass(name, resolve) : SPIDER_LOADER.loadClass(name);
+            synchronized (this) {
+                Class<?> type = findLoadedClass(name);
+                if (type == null) type = findClass(name);
+                if (resolve) resolveClass(type);
+                return type;
             }
-            return owner == null ? super.loadClass(name, resolve) : SPIDER_LOADER.loadClass(name);
         }
 
-        private boolean ownsClass(String name, RuntimeModule owner) {
-            if (owner == module || name.startsWith("j$.") || name.startsWith("com.android.tools.r8.")) return true;
-            return switch (module) {
-                case PYTHON -> name.startsWith("kotlin.");
-                case NODEJS -> name.startsWith("fi.iki.elonen.");
-                case QUICKJS -> name.startsWith("org.jsoup.");
-                case OCR -> name.startsWith("com.fongmi.ocr.") || name.startsWith("kotlin.") || name.startsWith("kotlinx.");
-                case NEWPIPE -> name.startsWith("com.fongmi.newpipe.") || name.startsWith("org.schabi.newpipe.") || name.startsWith("org.mozilla.") || name.startsWith("org.jsoup.") || name.startsWith("com.google.protobuf.") || name.startsWith("org.brotli.") || name.startsWith("com.grack.nanojson.") || name.startsWith("kotlin.");
-                case SILERO -> name.startsWith("com.fongmi.silero.") || name.startsWith("ai.onnxruntime.");
-                default -> false;
-            };
-        }
-
-        private synchronized Class<?> loadLocalClass(String name, boolean resolve) throws ClassNotFoundException {
-            Class<?> type = findLoadedClass(name);
-            if (type == null) type = findClass(name);
-            if (resolve) resolveClass(type);
-            return type;
+        private boolean ownsNewPipe(String name) {
+            return module == NEWPIPE && (name.startsWith("com.fongmi.newpipe.") || name.startsWith("org.schabi.newpipe.") || name.startsWith("org.mozilla.") || name.startsWith("org.jsoup.") || name.startsWith("com.google.protobuf.") || name.startsWith("org.brotli.") || name.startsWith("com.grack.nanojson.") || name.startsWith("kotlin."));
         }
     }
 
@@ -742,9 +684,7 @@ public enum RuntimeModule {
 
     private PackageInfo getExternalInfo() {
         try {
-            int flags = signatureFlags();
-            if (this == OCR) flags |= PackageManager.GET_META_DATA;
-            return Runtime.context().getPackageManager().getPackageInfo(getPackageName(), flags);
+            return Runtime.context().getPackageManager().getPackageInfo(getPackageName(), signatureFlags());
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
@@ -756,7 +696,6 @@ public enum RuntimeModule {
         if (this == PYTHON) return new String[]{"libcrypto_python.so", "libssl_python.so", "libsqlite3_python.so", "libcrypto_chaquopy.so", "libssl_chaquopy.so", "libsqlite3_chaquopy.so", "libpython3.10.so", "libpython3.so", "libchaquopy_java.so"};
         if (this == THUNDER) return new String[]{"libxl_stat.so", "libxl_thunder_sdk.so"};
         if (this == MPV) return new String[]{"libmpv.so", "libplayer.so"};
-        if (this == SILERO) return new String[]{"libonnxruntime.so", "libonnxruntime4j_jni.so"};
         return new String[]{library};
     }
 
