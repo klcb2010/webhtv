@@ -76,12 +76,23 @@ def main() -> None:
     patch(
         policy,
         "    void playbackError() {\n"
-        "        if (!host.isSiteChangeable()) return;\n",
+        "        fallbackToNextLineOrSource();\n"
+        "    }\n",
         "    void playbackError() { playbackError(false); }\n\n"
         "    void playbackError(boolean allowPush) { // " + MARK + "\n"
-        "        if (!host.isSiteChangeable() && !allowPush) return;\n",
-        "policy playbackError site exception",
+        "        fallbackToNextLineOrSource(allowPush);\n"
+        "    }\n",
+        "policy playbackError overload",
         "void playbackError(boolean allowPush)",
+    )
+    patch(
+        policy,
+        "    private void fallbackToNextLineOrSource() {\n"
+        "        if (!host.isSiteChangeable()) return;\n",
+        "    private void fallbackToNextLineOrSource(boolean allowPush) {\n"
+        "        if (!host.isSiteChangeable() && !allowPush) return; // " + MARK + "\n",
+        "policy site permission",
+        "fallbackToNextLineOrSource(boolean allowPush)",
     )
     patch(
         policy,
