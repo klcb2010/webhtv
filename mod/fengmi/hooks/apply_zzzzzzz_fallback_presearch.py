@@ -78,11 +78,11 @@ def main() -> None:
         "    private void fallbackToNextLineOrSource() {\n"
         "        if (!host.isSiteChangeable()) return;\n",
         "    private void fallbackToNextLineOrSource() {\n"
-        "        if (state.isAutoFallback() && state.hasSources()) { // " + MARK + "\n"
+        "        if (!host.isSiteChangeable()) return; // " + MARK + ": respect current site permission\n"
+        "        if (state.isAutoFallback() && state.hasSources()) {\n"
         "            nextSource();\n"
         "            return;\n"
-        "        }\n"
-        "        if (!host.isSiteChangeable()) return;\n",
+        }\n",
         "policy nextLineOrSource",
         "nextSource();\n            return;",
     )
@@ -95,6 +95,7 @@ def main() -> None:
         "        fallbackPolicy.search(keyword, false);\n"
         "    }\n\n"
         "    public void preSearchFallback() { // " + MARK + "\n"
+        "        if (!host.isSiteChangeable()) return;\n"
         "        fallbackPolicy.preSearch(host.getVodName());\n"
         "    }\n",
         "controller preSearchFallback",
