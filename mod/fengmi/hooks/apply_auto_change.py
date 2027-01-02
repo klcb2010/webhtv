@@ -39,7 +39,7 @@ def main() -> None:
     path, text = read("app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackController.java")
     if MARK not in text:
         old = "        host.resetPlaybackForError(msg);\n        fallbackPolicy.playbackError();"
-        new = "        host.resetPlaybackForError(msg);\n        if (com.fongmi.android.tv.setting.PlayerSetting.isAutoChange()) fallbackPolicy.playbackError(); // " + MARK
+        new = "        host.resetPlaybackForError(msg);\n        if (com.fongmi.android.tv.setting.PlayerSetting.isAutoChange() && host.isSiteChangeable()) fallbackPolicy.playbackError(); // " + MARK
         path.write_text(once(text, old, new, "controller fallback gate"), encoding="utf-8")
 
     mobile_row = """
