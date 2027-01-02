@@ -95,6 +95,12 @@ def patch_activity(flavor: str, path: Path) -> None:
                 && com.fongmi.android.tv.setting.Setting.isMpvScreenshotEnabled();
         mBinding.control.action.screenshot.setVisibility(visible ? android.view.View.VISIBLE : android.view.View.GONE);
     }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mBinding != null) updateFengmiScreenshotVisibility();
+    }
 """
     if "updateFengmiScreenshotVisibility()" not in text:
         if text.count(playback_mode) != 1:
