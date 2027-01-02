@@ -298,22 +298,26 @@ jobs:
           data = json.load(open("/tmp/fongmi-modules.json"))
           assets = data.get("assets", [])
           for mid in ["mpv", "newpipe", "quickjs", "thunder"]:
-              match = [a for a in assets if a["name"].startswith(f"runtime-{mid}-") and a["name"].endswith("-arm64-v8a.apk")]
-              if not match:
-                  print("WARN module asset missing:", mid)
-                  continue
-              a = match[0]
-              out = f"app/src/main/assets/fengmi_modules/{mid}-arm64-v8a.apk"
-              req = urllib.request.Request(a["browser_download_url"], headers={"Authorization": f"Bearer {tok}"})
-              with urllib.request.urlopen(req, timeout=300) as r, open(out, "wb") as f:
-                  while True:
-                      chunk = r.read(1 << 20)
-                      if not chunk: break
-                      f.write(chunk)
-              print("bundled", mid, a["name"], os.path.getsize(out))
+              for abi in ("arm64-v8a", "armeabi-v7a"):
+                  match = [a for a in assets if a["name"].startswith(f"runtime-{mid}-") and a["name"].endswith(f"-{abi}.apk")]
+                  if not match:
+                      if mid == "newpipe":
+                          raise SystemExit(f"ERROR: official NewPipe module asset missing for {abi}")
+                      print("WARN module asset missing:", mid, abi)
+                      continue
+                  a = match[0]
+                  out = f"app/src/main/assets/fengmi_modules/{mid}-{abi}.apk"
+                  req = urllib.request.Request(a["browser_download_url"], headers={"Authorization": f"Bearer {tok}"})
+                  with urllib.request.urlopen(req, timeout=300) as r, open(out, "wb") as f:
+                      while True:
+                          chunk = r.read(1 << 20)
+                          if not chunk: break
+                          f.write(chunk)
+                  print("bundled", mid, abi, a["name"], os.path.getsize(out))
           bundled = sorted(os.listdir("app/src/main/assets/fengmi_modules"))
           assert any(n.startswith("mpv-") for n in bundled), "mpv module not bundled"
-          assert any(n.startswith("newpipe-") for n in bundled), "newpipe module not bundled"
+          assert any(n.startswith("newpipe-arm64-v8a") for n in bundled), "arm64 NewPipe module not bundled"
+          assert any(n.startswith("newpipe-armeabi-v7a") for n in bundled), "armeabi-v7a NewPipe module not bundled"
           print("bundled modules:", bundled)
           PY
 
@@ -427,6 +431,10 @@ jobs:
               catalog = json.load(response)
           if catalog.get("schema") != 1 or not isinstance(catalog.get("modules"), list):
               raise SystemExit("ERROR: invalid official runtime catalog")
+          module_ids = [item.get("id") for item in catalog["modules"]]
+          if "newpipe" not in module_ids:
+              raise SystemExit(f"ERROR: official runtime catalog has no NewPipe entry; modules={module_ids}")
+          print("Runtime catalog modules:", module_ids)
           module = next((item for item in catalog["modules"] if item.get("id") == "python"), None)
           if module is None:
               raise SystemExit("ERROR: Python runtime entry missing from catalog")
